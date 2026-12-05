@@ -27,6 +27,10 @@ module CabinetAgent
           x: NUM, y: NUM, z: NUM,
           shelves: { type: 'integer' }, doors: { type: 'integer' },
           thickness: NUM, back_thickness: NUM,
+          top_joint: { type: 'string', enum: %w[inside overlay], description: 'inside: hông bao nắp (mặc định) | overlay: nắp phủ lên hông' },
+          bottom_joint: { type: 'string', enum: %w[inside overlay], description: 'inside: hông bao đáy (mặc định) | overlay: đáy phủ lên hông' },
+          plinth: { type: 'number', description: 'Chừa len chân (mm), 0 = không có. Mặc định theo profile' },
+          setback: { type: 'number', description: 'Nắp/đáy lùi so với mép trước (mm)' },
           back_mount: { type: 'string', enum: %w[overlay inset groove], description: 'Kiểu lắp hậu: overlay áp sau phủ kín, inset lọt lòng, groove soi rãnh' },
           replace: { type: 'boolean', description: 'true = xóa tủ cùng mã rồi vẽ lại tại chỗ cũ' }
         }, %w[code width height depth]) },

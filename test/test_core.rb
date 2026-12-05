@@ -77,6 +77,7 @@ class TestBack < Minitest::Test
   def test_overlay
     l = B.back_layout(800, 720, 541, 17, 10, 'overlay', 10, 7)
     assert_equal [0, 531, 0, 800, 10, 720], l[:back]
+    assert_equal [0, 531, 100, 800, 10, 620], B.back_layout(800, 720, 541, 17, 10, 'overlay', 10, 7, 100)[:back]
     assert_equal 531, l[:side_d]
   end
 
@@ -95,5 +96,27 @@ class TestBack < Minitest::Test
   def test_default_back_by_name
     assert_equal 3, B.default_back_thickness('Bếp Dưới')
     assert_equal 10, B.default_back_thickness('Tủ áo')
+  end
+end
+
+class TestCarcass < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_inside_with_plinth
+    l = B.carcass_layout(800, 720, 541, 17, 'inside', 'inside', 100, 0).to_h
+    assert_equal [0, 0, 0, 17, 541, 720], l['left']
+    assert_equal [17, 0, 100, 766, 541, 17], l['bottom']
+    assert_equal [17, 0, 703, 766, 541, 17], l['top']
+  end
+
+  def test_overlay_top_bottom
+    l = B.carcass_layout(800, 720, 541, 17, 'overlay', 'overlay', 100, 20).to_h
+    assert_equal [0, 0, 117, 17, 541, 586], l['left']
+    assert_equal [0, 20, 100, 800, 521, 17], l['bottom']
+    assert_equal [0, 20, 703, 800, 521, 17], l['top']
+  end
+
+  def test_groove_back_with_plinth
+    b = B.back_layout(800, 720, 541, 17, 10, 'groove', 10, 7, 100)[:back]
+    assert_equal [10, 521, 110, 780, 10, 600], b # lòng 117..703 = 586, +14 rãnh
   end
 end

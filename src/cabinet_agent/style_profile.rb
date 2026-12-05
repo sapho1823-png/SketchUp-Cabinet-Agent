@@ -12,6 +12,10 @@ module CabinetAgent
       'back_offset' => 10,           # lọt lòng / soi rãnh: hậu cách mép sau thùng (mm)
       'back_groove_depth' => 7,      # soi rãnh sâu 7mm
       'back_common' => [10, 17, 3],
+      'top_joint' => 'inside',       # inside: hông bao nắp | overlay: nắp phủ lên hông
+      'bottom_joint' => 'inside',    # inside: hông bao đáy | overlay: đáy phủ lên hông
+      'plinth_height' => 100,        # chừa len chân 10cm (đáy nâng lên)
+      'top_bottom_setback' => 0,     # nắp/đáy lùi so với mép trước
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
       'door_gap_between' => 3,       # khe giữa 2 cánh (tổng, mm)
@@ -22,7 +26,7 @@ module CabinetAgent
         'part' => '{code}-{part}',
         'number' => '{part} {n}',     # ván cùng loại: "Đợt 1", "Cánh 2"
         'parts' => {
-          'left' => 'Hông trái', 'right' => 'Hông phải', 'top' => 'Nóc', 'bottom' => 'Đáy',
+          'left' => 'Hông trái', 'right' => 'Hông phải', 'top' => 'Nắp', 'bottom' => 'Đáy',
           'back' => 'Hậu', 'shelf' => 'Đợt', 'door' => 'Cánh', 'divider' => 'Vách',
           'plinth' => 'Len chân', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
           'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
@@ -42,6 +46,9 @@ module CabinetAgent
         'Hậu có 3 kiểu lắp: áp sau phủ kín, lọt lòng, soi rãnh sâu 7mm; lọt lòng và soi rãnh cách mép sau 10mm',
         'Chiều sâu phủ bì tính cả cánh và hậu',
         'Không nói kiểu lắp hậu thì mặc định soi rãnh',
+        'Gọi là Nắp (không phải Nóc). Nắp và đáy là tấm liền, dày theo ván yêu cầu, mặc định 17',
+        'Nắp/đáy có 2 kiểu: hông bao nắp/đáy (mặc định) hoặc nắp/đáy phủ lên hông',
+        'Mặc định chừa len chân 100mm; nắp/đáy mặc định không lùi so với mép trước',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
       ],
       'version' => 1

@@ -3,7 +3,7 @@ require 'sketchup.rb'
 require 'extensions.rb'
 
 module CabinetAgent
-  VERSION = '0.6.0'.freeze
+  VERSION = '0.7.0'.freeze
   PLUGIN_DIR = File.join(File.dirname(__FILE__), 'cabinet_agent')
 
   unless file_loaded?(__FILE__)

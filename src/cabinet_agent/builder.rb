@@ -78,18 +78,38 @@ module CabinetAgent
 
     # Bố trí hậu. mount: overlay (áp sau phủ kín) | inset (lọt lòng) | groove (soi rãnh).
     # Tọa độ y tính từ mặt trước thùng; cd = sâu thùng (gồm hậu).
-    # Trả về { side_d: sâu hông/nóc/đáy, inner_d: khoảng trống trước hậu, back: [x, y, z, dx, dy, dz] }
-    def back_layout(w, h, cd, t, bt, mount, offset, groove)
+    # z0..h: chiều cao thùng (z0 = chiều cao len chân); lòng thùng theo Z là z0+t .. h-t.
+    # Trả về { side_d: sâu hông/nắp/đáy, inner_d: khoảng trống trước hậu, back: [x, y, z, dx, dy, dz] }
+    def back_layout(w, h, cd, t, bt, mount, offset, groove, z0 = 0)
+      zi = z0 + t
+      hi = h - t - zi
       case mount.to_s
       when 'inset'
         y = cd - offset - bt
-        { side_d: cd, inner_d: y, back: [t, y, t, w - 2 * t, bt, h - 2 * t] }
+        { side_d: cd, inner_d: y, back: [t, y, zi, w - 2 * t, bt, hi] }
       when 'groove'
         y = cd - offset - bt
-        { side_d: cd, inner_d: y, back: [t - groove, y, t - groove, w - 2 * t + 2 * groove, bt, h - 2 * t + 2 * groove] }
+        { side_d: cd, inner_d: y, back: [t - groove, y, zi - groove, w - 2 * t + 2 * groove, bt, hi + 2 * groove] }
       else
-        { side_d: cd - bt, inner_d: cd - bt, back: [0, cd - bt, 0, w, bt, h] }
+        { side_d: cd - bt, inner_d: cd - bt, back: [0, cd - bt, z0, w, bt, h - z0] }
       end
+    end
+
+    # Bố trí thùng (thuần toán, mm, so với góc trái-trước-dưới của tủ; y tính từ mặt trước thùng).
+    # top_joint / bottom_joint: inside (hông bao nắp/đáy) | overlay (nắp/đáy phủ lên hông).
+    # plinth: chừa len chân (đáy nâng lên); setback: nắp/đáy lùi so với mép trước.
+    # Trả về [[part, [x, y, z, dx, dy, dz]], ...] cho hông, nắp, đáy
+    def carcass_layout(w, h, side_d, t, top_joint, bottom_joint, plinth, setback)
+      side_z0 = bottom_joint == 'overlay' ? plinth + t : 0
+      side_z1 = top_joint == 'overlay' ? h - t : h
+      tw = top_joint == 'overlay' ? [0, w] : [t, w - 2 * t]
+      bw = bottom_joint == 'overlay' ? [0, w] : [t, w - 2 * t]
+      [
+        ['left',   [0, 0, side_z0, t, side_d, side_z1 - side_z0]],
+        ['right',  [w - t, 0, side_z0, t, side_d, side_z1 - side_z0]],
+        ['bottom', [bw[0], setback, plinth, bw[1], side_d - setback, t]],
+        ['top',    [tw[0], setback, h - t, tw[1], side_d - setback, t]]
+      ]
     end
 
     # Độ dày hậu mặc định: theo luật khớp tên tủ (vd "Bếp" -> 3), không thì back_thickness
@@ -106,7 +126,7 @@ module CabinetAgent
       ends.empty? ? 0.0 : ends.max + spacing
     end
 
-    # Thùng tủ cơ bản: 2 hông, nóc, đáy, hậu, đợt, cánh
+    # Thùng tủ cơ bản: 2 hông, nắp, đáy, hậu, đợt, cánh
     def cabinet(opts)
       p = StyleProfile
       code = opts['code'] || 'T1'
@@ -115,7 +135,11 @@ module CabinetAgent
       d = opts['depth'].to_f
       t = (opts['thickness'] || p.get('thickness')).to_f
       bt = (opts['back_thickness'] || default_back_thickness(code)).to_f
-      mount = (opts['back_mount'] || p.get('back_mount') || 'overlay').to_s
+      mount = (opts['back_mount'] || p.get('back_mount') || 'groove').to_s
+      top_joint = (opts['top_joint'] || p.get('top_joint') || 'inside').to_s
+      bottom_joint = (opts['bottom_joint'] || p.get('bottom_joint') || 'inside').to_s
+      plinth = (opts['plinth'] || p.get('plinth_height') || 0).to_f
+      setback = (opts['setback'] || p.get('top_bottom_setback') || 0).to_f
       dt = (p.get('door_thickness') || t).to_f
       edge = (p.get('door_gap_edge') || 1.5).to_f
       gap = (p.get('door_gap_between') || 3).to_f
@@ -123,14 +147,14 @@ module CabinetAgent
       shelves = opts['shelves'].to_i
       doors = opts['doors'].to_i
       raise ArgumentError, 'width/height/depth phải > 0' unless w > 0 && h > 0 && d > 0
+      raise ArgumentError, "Len chân #{plinth} quá cao" unless h - plinth > 2 * t + 50
       ox = opts['x'].nil? ? next_x((p.get('cabinet_spacing') || 0).to_f) : opts['x'].to_f
       oy, oz = (opts['y'] || 0).to_f, (opts['z'] || 0).to_f
 
       cd = carcass_depth(d, doors, dt, offset, p.get('size_includes_door') != false)
       y0 = cd[:front] # mặt trước thùng
       bl = back_layout(w, h, cd[:carcass], t, bt, mount,
-                       (p.get('back_offset') || 10).to_f, (p.get('back_groove_depth') || 7).to_f)
-      body_d = bl[:side_d]
+                       (p.get('back_offset') || 10).to_f, (p.get('back_groove_depth') || 7).to_f, plinth)
       raise ArgumentError, "Sâu #{d} quá nhỏ" unless bl[:inner_d] > 20
 
       tags = p.get('tags') || {}
@@ -143,35 +167,38 @@ module CabinetAgent
       ct, cm = tags['carcass'], mats['carcass']
 
       parts = []
-      parts << panel(e, p.part_name(code, 'left'), 0, y0, 0, t, body_d, h, tag: ct, material: cm, part: 'left')
-      parts << panel(e, p.part_name(code, 'right'), w - t, y0, 0, t, body_d, h, tag: ct, material: cm, part: 'right')
-      parts << panel(e, p.part_name(code, 'bottom'), t, y0, 0, w - 2 * t, body_d, t, tag: ct, material: cm, part: 'bottom')
-      parts << panel(e, p.part_name(code, 'top'), t, y0, h - t, w - 2 * t, body_d, t, tag: ct, material: cm, part: 'top')
+      carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback).each do |part, (x, y, z, dx, dy, dz)|
+        parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+      end
       bx, by, bz, bdx, bdy, bdz = bl[:back]
       back = panel(e, p.part_name(code, 'back'), bx, y0 + by, bz, bdx, bdy, bdz, tag: tags['back'], material: mats['back'], part: 'back')
       back.set_attribute(ATTR, 'back_mount', mount)
       parts << back
 
       if shelves > 0
-        inner_h = h - 2 * t
+        z_in = plinth + t
+        inner_h = h - t - z_in
         step = (inner_h - shelves * t) / (shelves + 1)
         shelves.times do |i|
-          z = t + step * (i + 1) + t * i
+          z = z_in + step * (i + 1) + t * i
           name = p.part_name(code, 'shelf', shelves > 1 ? i + 1 : nil)
           parts << panel(e, name, t, y0, z, w - 2 * t, bl[:inner_d] - 20, t, tag: ct, material: cm, part: 'shelf')
         end
       end
 
-      door_layout(w, h, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
+      # Cánh phủ từ đáy (trên len chân) tới đỉnh tủ
+      door_layout(w, h - plinth, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
         name = p.part_name(code, 'door', doors > 1 ? i + 1 : nil)
         # Cánh nằm trước thùng, cách thùng `offset`
-        parts << panel(e, name, x, y0 - offset - dt, z, dw, dt, dh, tag: tags['door'], material: mats['door'], part: 'door')
+        parts << panel(e, name, x, y0 - offset - dt, plinth + z, dw, dt, dh, tag: tags['door'], material: mats['door'], part: 'door')
       end
 
       outer.transform!(Geom::Transformation.translation([mm(ox), mm(oy), mm(oz)]))
       # Trả luôn kích thước từng ván (mm, [dày, rộng, dài]) để khỏi phải đọc lại
       { 'group' => outer.name, 'persistent_id' => outer.persistent_id, 'x' => ox,
-        'overall_mm' => [w, d, h], 'back' => { 'thickness' => bt, 'mount' => mount }, 'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
+        'overall_mm' => [w, d, h], 'back' => { 'thickness' => bt, 'mount' => mount },
+        'joints' => { 'top' => top_joint, 'bottom' => bottom_joint, 'plinth' => plinth, 'setback' => setback },
+        'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end
 
     # Kích thước bao (mm) đã sắp xếp: [dày, rộng, dài]. Dùng bounds trong hệ cha (đủ cho ván đặt thẳng trục).
