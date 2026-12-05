@@ -23,6 +23,7 @@
   #in { display:flex; gap:6px; }
   textarea { width:100%; font:inherit; padding:6px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
   button.p { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  #modes button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
   button.s { background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
   label { display:block; margin:8px 0 3px; color:var(--muted); }
   input, select { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
@@ -36,6 +37,10 @@
 </nav>
 
 <section id="chat" class="on">
+  <div id="modes" style="display:flex;gap:6px;margin-bottom:8px">
+    <button class="s" data-m="work" style="flex:1">🛠 Làm việc</button>
+    <button class="s" data-m="train" style="flex:1">🎓 Học</button>
+  </div>
   <div id="log"></div>
   <div id="bar"><span id="status">Sẵn sàng</span><span id="usage"></span></div>
   <div id="in">
@@ -108,6 +113,7 @@
     const c = s.config;
     $('api_key').value = c.api_key || '';
     $('engine').value = c.engine || 'claude_code';
+    document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === (c.mode || 'work')));
     $('model_lock').value = c.model_lock;
     $('learn_enabled').checked = !!c.learn_enabled;
     $('learn_batch').value = c.learn_batch;
@@ -135,6 +141,7 @@
     const t = $('q').value.trim(); if (!t) return;
     $('q').value = ''; call('ask', t);
   }
+  document.querySelectorAll('#modes button').forEach(b => b.onclick = () => call('set_mode', b.dataset.m));
   $('send').onclick = send;
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) send(); });
   $('new').onclick = () => { $('log').innerHTML = ''; call('reset'); };

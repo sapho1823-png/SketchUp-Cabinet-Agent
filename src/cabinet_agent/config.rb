@@ -7,6 +7,7 @@ module CabinetAgent
   module Config
     DEFAULTS = {
       'api_key' => '',
+      'mode' => 'work',              # work (làm việc) | train (học)
       'engine' => 'claude_code',     # claude_code (gói Claude, không cần key) | api
       'claude_command' => 'claude',
       'claude_cwd' => '',            # trống = thư mục chứa repo
@@ -51,6 +52,22 @@ module CabinetAgent
       cfg = load.merge(values.transform_keys(&:to_s))
       File.write(path('config.json'), JSON.pretty_generate(cfg), encoding: 'UTF-8')
       @cache = cfg
+    end
+
+    def train?
+      self['mode'] == 'train'
+    end
+
+    # Gợi ý thêm vào prompt theo chế độ
+    def mode_hint
+      if train?
+        'CHẾ ĐỘ HỌC: anh Phong đang dạy agent. Sau mỗi lần vẽ, hỏi ngắn anh có muốn sửa tên, độ dày, tag, vật liệu không. ' \
+          'Khi anh sửa hoặc nêu quy tắc mới, nhắc lại quy tắc để anh xác nhận rồi lưu bằng update_style (chế độ MCP: CabinetAgent::Tools.run(\'update_style\', ...)). ' \
+          'Khi anh nói "học đi", đọc nhật ký học và đề xuất quy tắc.'
+      else
+        'CHẾ ĐỘ LÀM VIỆC: vẽ nhanh theo đúng STYLE PROFILE, không hỏi về phong cách, không đề xuất quy tắc mới. ' \
+          'Chỉ hỏi khi thiếu kích thước bắt buộc. Trả lời cực ngắn.'
+      end
     end
 
     # Bản an toàn để gửi lên giao diện: che API key

@@ -10,6 +10,12 @@ gọi các tool của plugin bằng `sketchup_eval`. Trả lời anh Phong bằn
    Nếu `missing`: `load 'C:/Users/MSI/Desktop/kp cabinet claude/SketchUp-Cabinet-Agent/src/cabinet_agent.rb'`.
 3. Đọc style profile: `JSON.generate(CabinetAgent::StyleProfile.load)` và **luôn theo profile này** khi đặt tên, chọn độ dày, tag, vật liệu.
 
+4. Đọc chế độ: `CabinetAgent::Config.mode_hint` và làm theo.
+   - **Làm việc** (mặc định): vẽ nhanh theo profile, không hỏi về phong cách, trả lời cực ngắn.
+   - **Học**: sau mỗi lần vẽ hỏi anh có muốn sửa gì; quy tắc mới nhắc lại để anh xác nhận rồi lưu `update_style`.
+   Anh đổi chế độ bằng nút 🛠/🎓 trong khung chat, menu Extensions → Cabinet Agent, hoặc nói "chuyển sang chế độ học/làm việc"
+   (khi đó chạy `CabinetAgent::Config.save('mode' => 'train')` hoặc `'work'`).
+
 ## Gọi tool
 
 Mọi tool đi qua một hàm, trả về chuỗi JSON. Mỗi thao tác ghi là một lần undo (Ctrl+Z):

@@ -8,6 +8,8 @@ module CabinetAgent
   unless file_loaded?(__FILE__)
     menu = UI.menu('Extensions').add_submenu('Cabinet Agent')
     menu.add_item('Mở khung chat') { UIPanel.show }
+    mode_item = menu.add_item('Chế độ học (train)') { UIPanel.set_mode(Config.train? ? 'work' : 'train') }
+    menu.set_validation_proc(mode_item) { Config.train? ? MF_CHECKED : MF_UNCHECKED }
     menu.add_item('Kiểm tra cập nhật') { Updater.check_and_prompt }
 
     cmd = UI::Command.new('Cabinet Agent') { UIPanel.show }

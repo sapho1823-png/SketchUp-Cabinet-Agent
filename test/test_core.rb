@@ -36,3 +36,16 @@ class TestCore < Minitest::Test
     assert_equal '••••1234', Config.public_view['api_key']
   end
 end
+
+class TestMode < Minitest::Test
+  include CabinetAgent
+
+  def test_mode_hint
+    Config.save('mode' => 'train')
+    assert Config.train?
+    assert_match(/HỌC/, Config.mode_hint)
+    Config.save('mode' => 'work')
+    refute Config.train?
+    assert_match(/LÀM VIỆC/, Config.mode_hint)
+  end
+end

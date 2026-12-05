@@ -19,11 +19,14 @@ module CabinetAgent
       Config.path(LOG)
     end
 
+    # Chế độ học: ghi mọi thao tác, tổng hợp sớm. Chế độ làm việc: chỉ ghi khi anh sửa đồ agent vẽ, để dành học sau.
     def record(event)
       return unless Config['learn_enabled']
-      File.open(log_path, 'a:UTF-8') { |f| f.puts(event.merge('t' => Time.now.to_i).to_json) }
+      return unless Config.train? || event['type'] == 'correction'
+      File.open(log_path, 'a:UTF-8') { |f| f.puts(event.merge('t' => Time.now.to_i, 'mode' => Config['mode']).to_json) }
       @new_events += 1
-      summarize if @new_events >= Config['learn_batch'].to_i
+      batch = Config.train? ? [Config['learn_batch'].to_i / 4, 5].max : Float::INFINITY
+      summarize if @new_events >= batch
     end
 
     # Đặc trưng của một group để học: tên, kích thước, tag, vật liệu, cha
@@ -160,7 +163,7 @@ module CabinetAgent
       end
 
       def onPreSaveModel(_model)
-        Learner.summarize if Learner.pending?
+        Learner.summarize if Learner.pending? && Config.train?
       end
     end
 

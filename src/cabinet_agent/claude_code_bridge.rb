@@ -38,6 +38,7 @@ module CabinetAgent
     def system_hint
       md = Updater.repo_dir && File.join(Updater.repo_dir, 'CLAUDE.md')
       base = 'Lệnh này gửi từ khung chat Cabinet Agent bên trong SketchUp. Plugin đã nạp sẵn, model đang mở là model anh Phong đang làm. Trả lời rất ngắn bằng tiếng Việt.'
+      base = "#{base}\n#{Config.mode_hint}"
       md && File.exist?(md) ? "#{base}\n\n#{File.read(md, encoding: 'UTF-8')}" : base
     end
 

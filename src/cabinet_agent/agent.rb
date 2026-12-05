@@ -51,7 +51,8 @@ module CabinetAgent
       profile = JSON.pretty_generate(StyleProfile.load)
       [
         { type: 'text', text: SYSTEM_BASE },
-        { type: 'text', text: "STYLE PROFILE (JSON):\n#{profile}", cache_control: { type: 'ephemeral' } }
+        { type: 'text', text: "STYLE PROFILE (JSON):\n#{profile}", cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: Config.mode_hint } # sau điểm cache: đổi chế độ không làm mất cache
       ]
     end
 

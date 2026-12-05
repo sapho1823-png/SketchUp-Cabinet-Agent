@@ -59,12 +59,26 @@ module CabinetAgent
           status('Sẵn sàng')
         end
       end
+      d.add_action_callback('set_mode') do |_c, mode|
+        UIPanel.set_mode(mode)
+      end
       d.add_action_callback('check_update') { |_c| Updater.check_and_prompt }
       d.add_action_callback('learn_now') { |_c| Learner.summarize; notify('Đang tổng hợp quy tắc từ nhật ký...') }
       d.add_action_callback('resolve_conflict') do |_c, idx, accept|
         Learner.resolve_conflict(idx, accept)
         push_state
       end
+    end
+
+    def set_mode(mode)
+      Config.save('mode' => mode == 'train' ? 'train' : 'work')
+      if Config.train?
+        notify('Chế độ HỌC: agent ghi lại mọi thao tác, hỏi anh để rút quy tắc.')
+      else
+        notify('Chế độ LÀM VIỆC: vẽ nhanh theo profile, chỉ ghi lại khi anh sửa đồ agent vẽ.')
+        Learner.summarize if Learner.pending? # học nốt phần còn lại trước khi chuyển
+      end
+      push_state
     end
 
     def js(fn, *args)

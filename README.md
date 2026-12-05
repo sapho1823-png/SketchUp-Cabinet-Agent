@@ -34,6 +34,16 @@ Gõ trong khung chat, ví dụ:
 - `đổi tên các ván đang chọn theo chuẩn`
 - `xuất cut list cả model`
 
+## Hai chế độ
+
+| | 🛠 Làm việc (mặc định) | 🎓 Học |
+|---|---|---|
+| Vẽ | Nhanh, đúng profile, không hỏi về phong cách | Vẽ xong hỏi anh có muốn sửa gì |
+| Ghi nhật ký | Chỉ khi anh sửa đồ agent vẽ (để học sau) | Mọi thao tác vẽ, đổi tên của anh |
+| Rút quy tắc | Không tự chạy | Tự tổng hợp sau mỗi ~5 thao tác, hỏi anh khi mâu thuẫn |
+
+Đổi bằng nút trên khung chat hoặc menu **Extensions → Cabinet Agent → Chế độ học**.
+
 ## Kiến trúc
 
 | Phần | File | Vai trò |
