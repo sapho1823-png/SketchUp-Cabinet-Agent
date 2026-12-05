@@ -7,11 +7,11 @@ module CabinetAgent
   module CodexBridge
     TIMEOUT = 180 # giây
 
-    @stdin = @stdout = @thr = nil
-    @queue = Queue.new
-    @callbacks = {}
-    @next_id = 1
-    @timer = nil
+    @thr ||= nil # giữ trạng thái khi nạp lại code
+    @queue ||= Queue.new
+    @callbacks ||= {}
+    @next_id ||= 1
+    @timer ||= nil
 
     module_function
 

@@ -11,7 +11,8 @@ module CabinetAgent
       'codex_enabled' => false,
       'codex_command' => 'codex',    # đường dẫn codex CLI
       'learn_enabled' => true,
-      'learn_batch' => 20            # số sự kiện trước khi tổng hợp quy tắc
+      'learn_batch' => 20,           # số sự kiện trước khi tổng hợp quy tắc
+      'auto_update_check' => true    # tự kiểm tra bản mới khi mở SketchUp
     }.freeze
 
     module_function

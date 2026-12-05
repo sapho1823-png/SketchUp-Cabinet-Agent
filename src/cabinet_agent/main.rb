@@ -1,13 +1,14 @@
 require 'sketchup.rb'
 
 module CabinetAgent
-  %w[config style_profile claude_client router builder tools learner codex_bridge agent ui_panel].each do |f|
+  %w[config style_profile claude_client router builder tools learner codex_bridge agent updater ui_panel].each do |f|
     require File.join(PLUGIN_DIR, f)
   end
 
   unless file_loaded?(__FILE__)
     menu = UI.menu('Extensions').add_submenu('Cabinet Agent')
     menu.add_item('Mở khung chat') { UIPanel.show }
+    menu.add_item('Kiểm tra cập nhật') { Updater.check_and_prompt }
 
     cmd = UI::Command.new('Cabinet Agent') { UIPanel.show }
     cmd.tooltip = 'Mở Cabinet Agent'
@@ -19,6 +20,10 @@ module CabinetAgent
     tb.restore
 
     Learner.start
+    # Tự kiểm tra bản mới sau khi SketchUp mở xong (im lặng nếu không có gì mới)
+    if Config['auto_update_check'] && Updater.available?
+      UI.start_timer(15, false) { Updater.check_and_prompt(silent_if_none: true) }
+    end
     file_loaded(__FILE__)
   end
 end

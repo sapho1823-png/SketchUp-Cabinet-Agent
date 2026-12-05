@@ -10,7 +10,7 @@ module CabinetAgent
     # Model không hỗ trợ fallback phía server
     NO_FALLBACK = ['claude-haiku-5-5'].freeze
 
-    @pending = [] # giữ tham chiếu để request không bị GC trước khi trả về
+    @pending ||= [] # giữ tham chiếu để request không bị GC trước khi trả về
 
     module_function
 

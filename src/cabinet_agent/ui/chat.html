@@ -73,7 +73,12 @@
   <label><input id="codex_enabled" type="checkbox" style="width:auto"> Dùng Codex hỗ trợ (cần Codex CLI + codex login)</label>
   <label>Lệnh Codex</label>
   <input id="codex_command" placeholder="codex">
-  <div style="margin-top:10px"><button class="p" id="saveSet">Lưu cài đặt</button></div>
+  <label><input id="auto_update_check" type="checkbox" style="width:auto"> Tự kiểm tra cập nhật khi mở SketchUp</label>
+  <div style="margin-top:10px;display:flex;gap:6px">
+    <button class="p" id="saveSet">Lưu cài đặt</button>
+    <button class="s" id="checkUpdate">Kiểm tra cập nhật</button>
+  </div>
+  <p id="ver" style="color:var(--muted);font-size:11px"></p>
 </section>
 
 <script>
@@ -102,6 +107,8 @@
     $('learn_batch').value = c.learn_batch;
     $('codex_enabled').checked = !!c.codex_enabled;
     $('codex_command').value = c.codex_command;
+    $('auto_update_check').checked = !!c.auto_update_check;
+    $('ver').textContent = 'Phiên bản ' + s.version + (s.git ? ' · cập nhật từ git' : ' · không phải bản git');
     $('profile').value = JSON.stringify(s.profile, null, 2);
   }
   function showConflicts(list) {
@@ -126,12 +133,14 @@
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) send(); });
   $('new').onclick = () => { $('log').innerHTML = ''; call('reset'); };
   $('scan').onclick = () => call('scan_folder');
+  $('checkUpdate').onclick = () => call('check_update');
   $('learn').onclick = () => call('learn_now');
   $('saveProfile').onclick = () => call('save_profile', $('profile').value);
   $('saveSet').onclick = () => call('save_settings', JSON.stringify({
     api_key: $('api_key').value, model_lock: $('model_lock').value,
     learn_enabled: $('learn_enabled').checked, learn_batch: parseInt($('learn_batch').value || '20', 10),
-    codex_enabled: $('codex_enabled').checked, codex_command: $('codex_command').value || 'codex'
+    codex_enabled: $('codex_enabled').checked, codex_command: $('codex_command').value || 'codex',
+    auto_update_check: $('auto_update_check').checked
   }));
   window.onload = () => call('ready');
 </script>

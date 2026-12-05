@@ -5,9 +5,9 @@ module CabinetAgent
   # Quan sát chạy nền, không gọi API. Chỉ khi đủ sự kiện mới gọi Haiku (rẻ) một lần.
   module Learner
     LOG = 'learning_log.jsonl'.freeze
-    @names = {}       # persistent_id => tên đã biết
-    @new_events = 0
-    @conflicts = []
+    @names ||= {}       # persistent_id => tên đã biết
+    @new_events ||= 0
+    @conflicts ||= []
 
     class << self
       attr_reader :conflicts
@@ -173,7 +173,7 @@ module CabinetAgent
       end
     end
 
-    @watched = {}
+    @watched ||= {}
 
     def pending?
       @new_events.positive?

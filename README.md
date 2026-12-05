@@ -9,7 +9,15 @@ Agent chạy ngay trong SketchUp, kết nối Claude để vẽ tủ nội thấ
 3. Mở SketchUp → **Extensions → Cabinet Agent → Mở khung chat**.
 4. Tab **Cài đặt** → dán Anthropic API key (lấy tại console.anthropic.com → API Keys) → Lưu.
 
-Cập nhật về sau: `git pull` rồi khởi động lại SketchUp. Muốn file .rbz để cài máy khác: `tools\build.ps1`.
+## Cập nhật
+
+Cập nhật ngay trong SketchUp, không cần khởi động lại:
+- Khi mở SketchUp, plugin tự kiểm tra bản mới (khoảng 15 giây sau) và hỏi anh có cập nhật không.
+- Hoặc vào **Extensions → Cabinet Agent → Kiểm tra cập nhật**, hoặc nút trong tab **Cài đặt**.
+
+Plugin chạy `git pull --ff-only` trên thư mục clone, dùng thông tin đăng nhập GitHub sẵn có trên máy (Git for Windows có Git Credential Manager, lần đầu sẽ hiện cửa sổ đăng nhập). Cần cài bằng `tools\install.ps1` thì mới cập nhật được kiểu này. Nếu anh sửa code trong thư mục repo thì phải commit hoặc bỏ thay đổi trước khi cập nhật.
+
+Muốn file .rbz để cài máy khác: `tools\build.ps1` (bản .rbz không tự cập nhật).
 
 API key, style profile, nhật ký học lưu ở `%APPDATA%\CabinetAgent`, không nằm trong repo.
 
@@ -29,6 +37,7 @@ Gõ trong khung chat, ví dụ:
 | Chọn model | `router.rb` | Luật từ khóa miễn phí: Haiku (đặt tên, sửa nhỏ), Sonnet (vẽ), Opus (phương án lớn hoặc khi lỗi 2 lần). Khóa cố định trong Cài đặt |
 | Tool SketchUp | `tools.rb`, `builder.rb` | `create_cabinet`, `add_panel`, `rename_group`, `set_tag`, `set_material`, `read_selection`, `export_cutlist`, `run_ruby` (hỏi xác nhận). Mỗi thao tác = 1 lần undo |
 | Tự học | `learner.rb`, `style_profile.rb` | Observer ghi lại khi anh vẽ/đổi tên (không tốn token); sửa tên do agent đặt = bài học ưu tiên; quét file .skp cũ (nạp ngầm, không mở); Haiku tổng hợp quy tắc theo lô; mâu thuẫn thì hỏi anh |
+| Cập nhật | `updater.rb` | git fetch/pull chạy nền, nạp lại code không cần khởi động lại SketchUp |
 | Codex | `codex_bridge.rb` | Tùy chọn. Chạy `codex mcp-server`, Claude giao việc nặng qua tool `ask_codex` |
 
 ### Codex (tùy chọn)

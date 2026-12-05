@@ -3,9 +3,9 @@ require 'json'
 module CabinetAgent
   # Khung chat HtmlDialog trong SketchUp
   module UIPanel
-    @dialog = nil
-    @agent = nil
-    @tokens = { 'in' => 0, 'out' => 0, 'cache' => 0 }
+    @dialog ||= nil
+    @agent ||= nil
+    @tokens ||= { 'in' => 0, 'out' => 0, 'cache' => 0 }
 
     module_function
 
@@ -59,6 +59,7 @@ module CabinetAgent
           status('Sẵn sàng')
         end
       end
+      d.add_action_callback('check_update') { |_c| Updater.check_and_prompt }
       d.add_action_callback('learn_now') { |_c| Learner.summarize; notify('Đang tổng hợp quy tắc từ nhật ký...') }
       d.add_action_callback('resolve_conflict') do |_c, idx, accept|
         Learner.resolve_conflict(idx, accept)
@@ -72,7 +73,7 @@ module CabinetAgent
     end
 
     def push_state
-      js('setState', { 'config' => Config.public_view, 'profile' => StyleProfile.load, 'conflicts' => Learner.conflicts })
+      js('setState', { 'version' => Updater.current_version, 'git' => Updater.available?, 'config' => Config.public_view, 'profile' => StyleProfile.load, 'conflicts' => Learner.conflicts })
     end
 
     def reply_user(text)
