@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cabinet Agent</title>
+<style>
+  :root { --bg:#faf8f5; --ink:#2b2520; --muted:#7a6f66; --line:#e4ddd3; --acc:#5b4636; --me:#efe7db; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:13px/1.45 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--bg); display:flex; flex-direction:column; height:100vh; }
+  nav { display:flex; border-bottom:1px solid var(--line); }
+  nav button { flex:1; padding:8px; border:0; background:none; cursor:pointer; color:var(--muted); }
+  nav button.on { color:var(--acc); border-bottom:2px solid var(--acc); font-weight:600; }
+  section { display:none; flex:1; overflow:auto; padding:10px; }
+  section.on { display:flex; flex-direction:column; }
+  #log { flex:1; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  .m { padding:7px 9px; border-radius:6px; white-space:pre-wrap; max-width:92%; }
+  .user { background:var(--me); align-self:flex-end; }
+  .agent { background:#fff; border:1px solid var(--line); }
+  .note { color:var(--muted); font-size:12px; align-self:center; }
+  .conf { background:#fff6e5; border:1px solid #e8c98a; padding:8px; border-radius:6px; }
+  .conf button { margin:4px 4px 0 0; }
+  #bar { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; padding:4px 0; }
+  #in { display:flex; gap:6px; }
+  textarea { width:100%; font:inherit; padding:6px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
+  button.p { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.s { background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  label { display:block; margin:8px 0 3px; color:var(--muted); }
+  input, select { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+</style>
+</head>
+<body>
+<nav>
+  <button data-t="chat" class="on">Chat</button>
+  <button data-t="style">Phong cách</button>
+  <button data-t="set">Cài đặt</button>
+</nav>
+
+<section id="chat" class="on">
+  <div id="log"></div>
+  <div id="bar"><span id="status">Sẵn sàng</span><span id="usage"></span></div>
+  <div id="in">
+    <textarea id="q" rows="3" placeholder="Ví dụ: vẽ tủ bếp dưới TB1 rộng 800 cao 720 sâu 560, 1 đợt, 2 cánh"></textarea>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:6px">
+    <button class="p" id="send">Gửi (Ctrl+Enter)</button>
+    <button class="s" id="new">Cuộc mới</button>
+  </div>
+</section>
+
+<section id="style">
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button class="s" id="scan">Quét file .skp cũ để học</button>
+    <button class="s" id="learn">Tổng hợp quy tắc ngay</button>
+  </div>
+  <label>Style profile (JSON, sửa trực tiếp được)</label>
+  <textarea id="profile" rows="24" spellcheck="false" style="font-family:Consolas,monospace;font-size:12px"></textarea>
+  <div style="margin-top:6px"><button class="p" id="saveProfile">Lưu phong cách</button></div>
+</section>
+
+<section id="set">
+  <label>Anthropic API key</label>
+  <input id="api_key" type="password" placeholder="sk-ant-...">
+  <label>Model</label>
+  <select id="model_lock">
+    <option value="auto">Tự động (tiết kiệm token)</option>
+    <option value="haiku">Luôn Haiku</option>
+    <option value="sonnet">Luôn Sonnet</option>
+    <option value="opus">Luôn Opus</option>
+  </select>
+  <label><input id="learn_enabled" type="checkbox" style="width:auto"> Tự học khi vẽ</label>
+  <label>Số thao tác trước khi tổng hợp quy tắc</label>
+  <input id="learn_batch" type="number" min="5">
+  <label><input id="codex_enabled" type="checkbox" style="width:auto"> Dùng Codex hỗ trợ (cần Codex CLI + codex login)</label>
+  <label>Lệnh Codex</label>
+  <input id="codex_command" placeholder="codex">
+  <div style="margin-top:10px"><button class="p" id="saveSet">Lưu cài đặt</button></div>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const call = (name, ...a) => sketchup[name](...a);
+
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button, section').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); $(b.dataset.t).classList.add('on');
+  });
+
+  function addMsg(role, text) {
+    const d = document.createElement('div');
+    d.className = 'm ' + role; d.textContent = text;
+    $('log').appendChild(d); $('log').scrollTop = 1e9;
+  }
+  function setStatus(t) { $('status').textContent = t; }
+  function setUsage(model, t) {
+    $('usage').textContent = `${model} · vào ${t.in} · ra ${t.out} · cache ${t.cache}`;
+  }
+  function setState(s) {
+    const c = s.config;
+    $('api_key').value = c.api_key || '';
+    $('model_lock').value = c.model_lock;
+    $('learn_enabled').checked = !!c.learn_enabled;
+    $('learn_batch').value = c.learn_batch;
+    $('codex_enabled').checked = !!c.codex_enabled;
+    $('codex_command').value = c.codex_command;
+    $('profile').value = JSON.stringify(s.profile, null, 2);
+  }
+  function showConflicts(list) {
+    document.querySelectorAll('.conf').forEach(e => e.remove());
+    list.forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'conf';
+      d.textContent = `Quy tắc mâu thuẫn ở "${c.path}": hiện tại ${JSON.stringify(c.current)}, mới thấy ${JSON.stringify(c.proposed)}. ${c.evidence || ''}`;
+      const yes = document.createElement('button'); yes.className = 's'; yes.textContent = 'Dùng cái mới';
+      const no = document.createElement('button'); no.className = 's'; no.textContent = 'Giữ cái cũ';
+      yes.onclick = () => { call('resolve_conflict', i, true); d.remove(); };
+      no.onclick = () => { call('resolve_conflict', i, false); d.remove(); };
+      d.append(document.createElement('br'), yes, no);
+      $('log').appendChild(d); $('log').scrollTop = 1e9;
+    });
+  }
+
+  function send() {
+    const t = $('q').value.trim(); if (!t) return;
+    $('q').value = ''; call('ask', t);
+  }
+  $('send').onclick = send;
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) send(); });
+  $('new').onclick = () => { $('log').innerHTML = ''; call('reset'); };
+  $('scan').onclick = () => call('scan_folder');
+  $('learn').onclick = () => call('learn_now');
+  $('saveProfile').onclick = () => call('save_profile', $('profile').value);
+  $('saveSet').onclick = () => call('save_settings', JSON.stringify({
+    api_key: $('api_key').value, model_lock: $('model_lock').value,
+    learn_enabled: $('learn_enabled').checked, learn_batch: parseInt($('learn_batch').value || '20', 10),
+    codex_enabled: $('codex_enabled').checked, codex_command: $('codex_command').value || 'codex'
+  }));
+  window.onload = () => call('ready');
+</script>
+</body>
+</html>

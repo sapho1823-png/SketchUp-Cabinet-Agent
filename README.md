@@ -1,0 +1,40 @@
+# SketchUp Cabinet Agent
+
+Agent chạy ngay trong SketchUp, kết nối Claude để vẽ tủ nội thất, **tự học cách vẽ và cách đặt tên group** của anh, và làm theo quy trình sản xuất.
+
+## Cài đặt (Windows)
+
+1. Clone repo: `git clone https://github.com/sapho1823-png/SketchUp-Cabinet-Agent`
+2. Chạy: `powershell -ExecutionPolicy Bypass -File tools\install.ps1` (tự tìm bản SketchUp mới nhất, hoặc thêm `-Version 2024`).
+3. Mở SketchUp → **Extensions → Cabinet Agent → Mở khung chat**.
+4. Tab **Cài đặt** → dán Anthropic API key (lấy tại console.anthropic.com → API Keys) → Lưu.
+
+Cập nhật về sau: `git pull` rồi khởi động lại SketchUp. Muốn file .rbz để cài máy khác: `tools\build.ps1`.
+
+API key, style profile, nhật ký học lưu ở `%APPDATA%\CabinetAgent`, không nằm trong repo.
+
+## Dùng
+
+Gõ trong khung chat, ví dụ:
+- `vẽ tủ bếp dưới TB1 rộng 800 cao 720 sâu 560, 1 đợt, 2 cánh`
+- `đổi tên các ván đang chọn theo chuẩn`
+- `xuất cut list cả model`
+
+## Kiến trúc
+
+| Phần | File | Vai trò |
+|---|---|---|
+| Khung chat | `ui/chat.html`, `ui_panel.rb` | HtmlDialog: Chat, Phong cách, Cài đặt; hiện model + token |
+| Gọi Claude | `claude_client.rb`, `agent.rb` | Messages API bất đồng bộ, vòng lặp tool, prompt caching profile |
+| Chọn model | `router.rb` | Luật từ khóa miễn phí: Haiku (đặt tên, sửa nhỏ), Sonnet (vẽ), Opus (phương án lớn hoặc khi lỗi 2 lần). Khóa cố định trong Cài đặt |
+| Tool SketchUp | `tools.rb`, `builder.rb` | `create_cabinet`, `add_panel`, `rename_group`, `set_tag`, `set_material`, `read_selection`, `export_cutlist`, `run_ruby` (hỏi xác nhận). Mỗi thao tác = 1 lần undo |
+| Tự học | `learner.rb`, `style_profile.rb` | Observer ghi lại khi anh vẽ/đổi tên (không tốn token); sửa tên do agent đặt = bài học ưu tiên; quét file .skp cũ (nạp ngầm, không mở); Haiku tổng hợp quy tắc theo lô; mâu thuẫn thì hỏi anh |
+| Codex | `codex_bridge.rb` | Tùy chọn. Chạy `codex mcp-server`, Claude giao việc nặng qua tool `ask_codex` |
+
+### Codex (tùy chọn)
+
+Cài Node.js, `npm i -g @openai/codex`, chạy `codex login` (tài khoản ChatGPT). Bật "Dùng Codex hỗ trợ" trong Cài đặt. Hết quota ChatGPT thì agent tự làm bằng Claude.
+
+## Phát triển
+
+Kiểm thử phần không cần SketchUp: `ruby test/test_core.rb`
