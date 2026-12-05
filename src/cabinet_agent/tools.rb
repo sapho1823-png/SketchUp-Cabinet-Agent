@@ -45,7 +45,7 @@ module CabinetAgent
         input_schema: obj({ target: TARGET, material: STR }, %w[material]) },
       { name: 'update_style',
         description: 'Cập nhật style profile. path dạng "thickness" hoặc "naming.parts.left"; hoặc rule là một câu quy tắc mới. Chỉ dùng khi anh Phong xác nhận.',
-        input_schema: obj({ path: STR, value_json: { type: 'string', description: 'Giá trị dạng JSON, ví dụ 18 hoặc "HT"' }, rule: STR }) },
+        input_schema: obj({ path: STR, value_json: { type: 'string', description: 'Giá trị dạng JSON, ví dụ 18 hoặc "Hông trái"' }, rule: STR }) },
       { name: 'export_cutlist',
         description: 'Xuất bảng cắt ván (CSV) của các group đang chọn hoặc toàn model.',
         input_schema: obj({ scope: { type: 'string', enum: %w[selection model] } }) }
@@ -182,7 +182,8 @@ module CabinetAgent
         rows << [path.join('/'), g.name, l, w, t, g.material&.display_name.to_s, g.layer.name]
       end
       file = File.join(Config.data_dir, "cutlist_#{Time.now.strftime('%Y%m%d_%H%M%S')}.csv")
-      CSV.open(file, 'w:UTF-8') do |csv|
+      File.write(file, "\uFEFF", encoding: 'UTF-8') # BOM để Excel đọc đúng tiếng Việt
+      CSV.open(file, 'a:UTF-8') do |csv|
         csv << %w[Tu Ten Dai Rong Day VatLieu Tag]
         rows.each { |r| csv << r }
       end

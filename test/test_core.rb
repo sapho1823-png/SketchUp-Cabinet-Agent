@@ -23,7 +23,8 @@ class TestCore < Minitest::Test
   end
 
   def test_naming_and_update
-    assert_equal 'TB1_HT', StyleProfile.part_name('TB1', 'left')
+    assert_equal 'TB1-Hông trái', StyleProfile.part_name('TB1', 'left')
+    assert_equal 'TB1-Đợt 2', StyleProfile.part_name('TB1', 'shelf', 2)
     StyleProfile.set('naming.part', '{part}-{code}')
     StyleProfile.set('naming.parts.left', 'HONG_T')
     assert_equal 'HONG_T-TB1', StyleProfile.part_name('TB1', 'left')

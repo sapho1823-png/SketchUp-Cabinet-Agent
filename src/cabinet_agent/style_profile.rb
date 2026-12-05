@@ -15,10 +15,14 @@ module CabinetAgent
       'cabinet_spacing' => 0,        # tủ cạnh nhau đặt sát
       'naming' => {
         'cabinet' => '{code}',
-        'part' => '{code}_{part}',
+        'part' => '{code}-{part}',
+        'number' => '{part} {n}',     # ván cùng loại: "Đợt 1", "Cánh 2"
         'parts' => {
-          'left' => 'HT', 'right' => 'HP', 'top' => 'NOC', 'bottom' => 'DAY',
-          'back' => 'HAU', 'shelf' => 'DOT', 'door' => 'CANH', 'divider' => 'VACH'
+          'left' => 'Hông trái', 'right' => 'Hông phải', 'top' => 'Nóc', 'bottom' => 'Đáy',
+          'back' => 'Hậu', 'shelf' => 'Đợt', 'door' => 'Cánh', 'divider' => 'Vách',
+          'plinth' => 'Len chân', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
+          'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
+          'cover' => 'Tấm ốp'
         }
       },
       'tags' => { 'carcass' => 'THUNG', 'door' => 'CANH', 'back' => 'HAU' },
@@ -74,9 +78,11 @@ module CabinetAgent
       save(data)
     end
 
-    def part_name(code, part)
-      abbr = get("naming.parts.#{part}") || part.to_s.upcase
-      get('naming.part').to_s.gsub('{code}', code.to_s).gsub('{part}', abbr)
+    # n: số thứ tự khi có nhiều ván cùng loại (nil = chỉ 1 ván)
+    def part_name(code, part, n = nil)
+      label = get("naming.parts.#{part}") || part.to_s
+      label = (get('naming.number') || '{part}{n}').to_s.gsub('{part}', label).gsub('{n}', n.to_s) if n
+      get('naming.part').to_s.gsub('{code}', code.to_s).gsub('{part}', label)
     end
 
     def cabinet_name(code)

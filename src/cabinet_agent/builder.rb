@@ -129,13 +129,13 @@ module CabinetAgent
         step = (inner_h - shelves * t) / (shelves + 1)
         shelves.times do |i|
           z = t + step * (i + 1) + t * i
-          name = shelves > 1 ? "#{p.part_name(code, 'shelf')}#{i + 1}" : p.part_name(code, 'shelf')
+          name = p.part_name(code, 'shelf', shelves > 1 ? i + 1 : nil)
           parts << panel(e, name, t, y0, z, w - 2 * t, body_d - 20, t, tag: ct, material: cm, part: 'shelf')
         end
       end
 
       door_layout(w, h, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
-        name = doors > 1 ? "#{p.part_name(code, 'door')}#{i + 1}" : p.part_name(code, 'door')
+        name = p.part_name(code, 'door', doors > 1 ? i + 1 : nil)
         # Cánh nằm trước thùng, cách thùng `offset`
         parts << panel(e, name, x, y0 - offset - dt, z, dw, dt, dh, tag: tags['door'], material: mats['door'], part: 'door')
       end
