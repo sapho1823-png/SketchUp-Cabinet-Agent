@@ -122,6 +122,51 @@ module CabinetAgent
       list
     end
 
+    # Len chân ngoài chạy suốt dãy tủ: gộp các khoảng X liền nhau (lệch <= tol) thành dãy,
+    # mỗi dãy chia đều thành các tấm dài không quá max_len.
+    # ranges: [[x0, x1], ...] -> [[x, dài], ...]
+    def outer_plinth_pieces(ranges, max_len, tol: 1.0)
+      runs = []
+      ranges.sort_by(&:first).each do |a, b|
+        if runs.any? && a - runs.last[1] <= tol
+          runs.last[1] = [runs.last[1], b].max
+        else
+          runs << [a, b]
+        end
+      end
+      runs.flat_map do |a, b|
+        len = (b - a).to_f
+        n = [(len / max_len).ceil, 1].max
+        Array.new(n) { |i| [a + i * len / n, len / n] }
+      end
+    end
+
+    # Dựng len chân ngoài cho các tủ (group). Đặt ở mặt trước tủ (lùi plinth_recess), cao = len chân tủ.
+    def outer_plinth(cabinets)
+      p = StyleProfile
+      raise ArgumentError, 'Cần ít nhất 1 tủ' if cabinets.empty?
+      heights = cabinets.map { |g| g.get_attribute(ATTR, 'plinth').to_f }
+      plinth = heights.max
+      raise ArgumentError, 'Các tủ không có len chân' unless plinth.positive?
+      t = (p.get('thickness') || 17).to_f
+      recess = (p.get('plinth_recess') || 0).to_f
+      max_len = (p.get('outer_plinth_max') || 2400).to_f
+      y = cabinets.map { |g| g.bounds.min.y.to_mm }.min + recess
+      pieces = outer_plinth_pieces(cabinets.map { |g| [g.bounds.min.x.to_mm, g.bounds.max.x.to_mm] }, max_len)
+      model = Sketchup.active_model
+      grp = model.active_entities.add_group
+      grp.name = p.get('naming.parts.plinth_outer') || 'Len chân ngoài'
+      mark(grp, part: 'plinth_outer_group')
+      tags = p.get('tags') || {}
+      mats = p.get('materials') || {}
+      label = grp.name
+      parts = pieces.each_with_index.map do |(x, len), i|
+        name = pieces.size > 1 ? "#{label} #{i + 1}" : label
+        panel(grp.entities, name, x, y, 0, len, t, plinth, tag: tags['carcass'], material: mats['carcass'], part: 'plinth_outer')
+      end
+      { 'group' => grp.name, 'pieces' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
+    end
+
     # Bố trí thùng (thuần toán, mm, so với góc trái-trước-dưới của tủ; y tính từ mặt trước thùng).
     # top_joint / bottom_joint: inside (hông bao nắp/đáy) | overlay (nắp/đáy phủ lên hông).
     # plinth: chừa len chân (đáy nâng lên); setback: nắp/đáy lùi so với mép trước.
@@ -200,9 +245,11 @@ module CabinetAgent
       carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback, bottom_d: bl[:bottom_d]).each do |part, (x, y, z, dx, dy, dz)|
         parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
       end
-      # Len chân: mặt trước hậu (hoặc mép sau hông nếu hậu áp sau)
+      # Len chân: mặt trước hậu (hoặc mép sau hông nếu hậu áp sau). Lùi chỉ khi anh yêu cầu.
+      outer.set_attribute(ATTR, 'plinth', plinth)
       back_face = mount == 'overlay' ? bl[:side_d] : bl[:back][1]
-      plinth_layout(w, t, plinth, setback, back_face,
+      recess = (opts['plinth_recess'] || p.get('plinth_recess') || 0).to_f
+      plinth_layout(w, t, plinth, setback + recess, back_face,
                     start_w: (p.get('plinth_mid_from') || 600).to_f,
                     step_w: (p.get('plinth_mid_step') || 300).to_f,
                     basis: (p.get('plinth_mid_basis') || 'overall').to_s).each do |part, n, (x, y, z, dx, dy, dz)|

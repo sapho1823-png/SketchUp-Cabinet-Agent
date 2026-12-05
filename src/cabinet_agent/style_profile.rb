@@ -21,6 +21,9 @@ module CabinetAgent
       'plinth_mid_basis' => 'overall', # đếm theo kích thước phủ bì
       'back_covers_bottom_with_plinth' => true, # có len chân thì hậu trùm đáy
       'back_to_floor' => true,       # hậu phủ hết xuống tới sàn, che len chân
+      'plinth_recess' => 0,          # len chân trước chỉ lùi khi anh yêu cầu
+      'outer_plinth_max' => 2400,    # len chân ngoài chạy suốt dãy, mỗi tấm tối đa 2400
+      'side_plinth' => false,        # không len chân hông cho tủ đầu dãy
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
       'door_gap_between' => 3,       # khe giữa 2 cánh (tổng, mm)
@@ -34,7 +37,7 @@ module CabinetAgent
           'left' => 'Hông trái', 'right' => 'Hông phải', 'top' => 'Nắp', 'bottom' => 'Đáy',
           'back' => 'Hậu', 'shelf' => 'Đợt', 'door' => 'Cánh', 'divider' => 'Vách',
           'plinth' => 'Len chân', 'plinth_front' => 'Len chân trước', 'plinth_back' => 'Len chân sau',
-          'plinth_mid' => 'Len chân giữa', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
+          'plinth_mid' => 'Len chân giữa', 'plinth_outer' => 'Len chân ngoài', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
           'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
           'cover' => 'Tấm ốp'
         }
@@ -56,6 +59,8 @@ module CabinetAgent
         'Nắp/đáy có 2 kiểu: hông bao nắp/đáy (mặc định) hoặc nắp/đáy phủ lên hông',
         'Mặc định chừa len chân 100mm; nắp/đáy mặc định không lùi so với mép trước',
         'Đáy phủ hông thì hạ sát sàn, không len chân',
+        'Len chân trước chỉ lùi khi anh yêu cầu; len chân giữa cao bằng trước/sau; không tag/vật liệu riêng; mặc định không len chân hông',
+        'Nhiều tủ sát nhau: ngoài len chân riêng từng tủ còn 1 lớp Len chân ngoài chạy suốt dãy, mỗi tấm tối đa 2400, chia đều',
         'Có len chân thì hậu trùm đáy: đáy dừng ở mặt trước hậu, hậu phủ hết xuống tới sàn (che len chân)',
         'Hông bao đáy: len chân trước lùi bằng mép đáy, len chân sau sát hậu; tủ phủ bì >= 600 thêm 1 len chân giữa vuông góc, mỗi 300 thêm 1, chia đều',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
