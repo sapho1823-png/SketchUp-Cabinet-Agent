@@ -27,6 +27,7 @@ module CabinetAgent
           x: NUM, y: NUM, z: NUM,
           shelves: { type: 'integer' }, doors: { type: 'integer' },
           thickness: NUM, back_thickness: NUM,
+          back_mount: { type: 'string', enum: %w[overlay inset groove], description: 'Kiểu lắp hậu: overlay áp sau phủ kín, inset lọt lòng, groove soi rãnh' },
           replace: { type: 'boolean', description: 'true = xóa tủ cùng mã rồi vẽ lại tại chỗ cũ' }
         }, %w[code width height depth]) },
       { name: 'add_panel',

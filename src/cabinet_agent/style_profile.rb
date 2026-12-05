@@ -6,8 +6,12 @@ module CabinetAgent
     DEFAULT = {
       'units' => 'mm',
       'thickness' => 17,
-      'back_thickness' => 8,
-      'back_inset' => 0,
+      'back_thickness' => 10,        # hậu mặc định khi không nói độ dày
+      'back_rules' => [{ 'match' => 'Bếp', 'thickness' => 3 }], # tủ bếp dùng hậu 3mm
+      'back_mount' => 'overlay',     # overlay (áp sau phủ kín) | inset (lọt lòng) | groove (soi rãnh)
+      'back_offset' => 10,           # lọt lòng / soi rãnh: hậu cách mép sau thùng (mm)
+      'back_groove_depth' => 7,      # soi rãnh sâu 7mm
+      'back_common' => [10, 17, 3],
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
       'door_gap_between' => 3,       # khe giữa 2 cánh (tổng, mm)
@@ -34,6 +38,9 @@ module CabinetAgent
         'Cánh hở với nhau tổng 3mm, hở với mép ngoài 1,5mm',
         'Tên bộ phận tiếng Việt có dấu, dấu nối -, mã tủ trước, số thứ tự dạng Đợt 1',
         'Chỉ có 1 ván cùng loại thì không đánh số: Bếp Dưới-Đợt, Bếp Dưới-Cánh',
+        'Hậu: độ dày theo lệnh; không nói thì 10mm, tủ bếp 3mm; hay dùng 10 và 17',
+        'Hậu có 3 kiểu lắp: áp sau phủ kín, lọt lòng, soi rãnh sâu 7mm; lọt lòng và soi rãnh cách mép sau 10mm',
+        'Chiều sâu phủ bì tính cả cánh và hậu',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
       ],
       'version' => 1

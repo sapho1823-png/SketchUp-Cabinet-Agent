@@ -71,3 +71,29 @@ class TestLayout < Minitest::Test
     assert_in_delta 560.0, B.carcass_depth(560, 0, 17, 2, true)[:carcass]
   end
 end
+
+class TestBack < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_overlay
+    l = B.back_layout(800, 720, 541, 17, 10, 'overlay', 10, 7)
+    assert_equal [0, 531, 0, 800, 10, 720], l[:back]
+    assert_equal 531, l[:side_d]
+  end
+
+  def test_inset
+    l = B.back_layout(800, 720, 541, 17, 10, 'inset', 10, 7)
+    assert_equal [17, 521, 17, 766, 10, 686], l[:back]
+    assert_equal 541, l[:side_d]
+    assert_equal 521, l[:inner_d]
+  end
+
+  def test_groove
+    l = B.back_layout(800, 720, 541, 17, 3, 'groove', 10, 7)
+    assert_equal [10, 528, 10, 780, 3, 700], l[:back]
+  end
+
+  def test_default_back_by_name
+    assert_equal 3, B.default_back_thickness('Bếp Dưới')
+    assert_equal 10, B.default_back_thickness('Tủ áo')
+  end
+end

@@ -76,6 +76,28 @@ module CabinetAgent
       { carcass: d - door_t - offset, front: door_t + offset }
     end
 
+    # Bố trí hậu. mount: overlay (áp sau phủ kín) | inset (lọt lòng) | groove (soi rãnh).
+    # Tọa độ y tính từ mặt trước thùng; cd = sâu thùng (gồm hậu).
+    # Trả về { side_d: sâu hông/nóc/đáy, inner_d: khoảng trống trước hậu, back: [x, y, z, dx, dy, dz] }
+    def back_layout(w, h, cd, t, bt, mount, offset, groove)
+      case mount.to_s
+      when 'inset'
+        y = cd - offset - bt
+        { side_d: cd, inner_d: y, back: [t, y, t, w - 2 * t, bt, h - 2 * t] }
+      when 'groove'
+        y = cd - offset - bt
+        { side_d: cd, inner_d: y, back: [t - groove, y, t - groove, w - 2 * t + 2 * groove, bt, h - 2 * t + 2 * groove] }
+      else
+        { side_d: cd - bt, inner_d: cd - bt, back: [0, cd - bt, 0, w, bt, h] }
+      end
+    end
+
+    # Độ dày hậu mặc định: theo luật khớp tên tủ (vd "Bếp" -> 3), không thì back_thickness
+    def default_back_thickness(code)
+      rule = (StyleProfile.get('back_rules') || []).find { |r| code.to_s.downcase.include?(r['match'].to_s.downcase) }
+      (rule && rule['thickness']) || StyleProfile.get('back_thickness')
+    end
+
     # Vị trí X để tủ mới đặt sát (hoặc cách cabinet_spacing) tủ do agent vẽ ở xa nhất bên phải
     def next_x(spacing)
       ends = Sketchup.active_model.entities.grep(Sketchup::Group).select do |g|
@@ -92,7 +114,8 @@ module CabinetAgent
       h = opts['height'].to_f
       d = opts['depth'].to_f
       t = (opts['thickness'] || p.get('thickness')).to_f
-      bt = (opts['back_thickness'] || p.get('back_thickness')).to_f
+      bt = (opts['back_thickness'] || default_back_thickness(code)).to_f
+      mount = (opts['back_mount'] || p.get('back_mount') || 'overlay').to_s
       dt = (p.get('door_thickness') || t).to_f
       edge = (p.get('door_gap_edge') || 1.5).to_f
       gap = (p.get('door_gap_between') || 3).to_f
@@ -104,9 +127,11 @@ module CabinetAgent
       oy, oz = (opts['y'] || 0).to_f, (opts['z'] || 0).to_f
 
       cd = carcass_depth(d, doors, dt, offset, p.get('size_includes_door') != false)
-      y0 = cd[:front]          # mặt trước thùng
-      body_d = cd[:carcass] - bt # chừa chỗ cho hậu
-      raise ArgumentError, "Sâu #{d} quá nhỏ" unless body_d > 0
+      y0 = cd[:front] # mặt trước thùng
+      bl = back_layout(w, h, cd[:carcass], t, bt, mount,
+                       (p.get('back_offset') || 10).to_f, (p.get('back_groove_depth') || 7).to_f)
+      body_d = bl[:side_d]
+      raise ArgumentError, "Sâu #{d} quá nhỏ" unless bl[:inner_d] > 20
 
       tags = p.get('tags') || {}
       mats = p.get('materials') || {}
@@ -122,7 +147,10 @@ module CabinetAgent
       parts << panel(e, p.part_name(code, 'right'), w - t, y0, 0, t, body_d, h, tag: ct, material: cm, part: 'right')
       parts << panel(e, p.part_name(code, 'bottom'), t, y0, 0, w - 2 * t, body_d, t, tag: ct, material: cm, part: 'bottom')
       parts << panel(e, p.part_name(code, 'top'), t, y0, h - t, w - 2 * t, body_d, t, tag: ct, material: cm, part: 'top')
-      parts << panel(e, p.part_name(code, 'back'), 0, y0 + body_d, 0, w, bt, h, tag: tags['back'], material: mats['back'], part: 'back')
+      bx, by, bz, bdx, bdy, bdz = bl[:back]
+      back = panel(e, p.part_name(code, 'back'), bx, y0 + by, bz, bdx, bdy, bdz, tag: tags['back'], material: mats['back'], part: 'back')
+      back.set_attribute(ATTR, 'back_mount', mount)
+      parts << back
 
       if shelves > 0
         inner_h = h - 2 * t
@@ -130,7 +158,7 @@ module CabinetAgent
         shelves.times do |i|
           z = t + step * (i + 1) + t * i
           name = p.part_name(code, 'shelf', shelves > 1 ? i + 1 : nil)
-          parts << panel(e, name, t, y0, z, w - 2 * t, body_d - 20, t, tag: ct, material: cm, part: 'shelf')
+          parts << panel(e, name, t, y0, z, w - 2 * t, bl[:inner_d] - 20, t, tag: ct, material: cm, part: 'shelf')
         end
       end
 
@@ -143,7 +171,7 @@ module CabinetAgent
       outer.transform!(Geom::Transformation.translation([mm(ox), mm(oy), mm(oz)]))
       # Trả luôn kích thước từng ván (mm, [dày, rộng, dài]) để khỏi phải đọc lại
       { 'group' => outer.name, 'persistent_id' => outer.persistent_id, 'x' => ox,
-        'overall_mm' => [w, d, h], 'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
+        'overall_mm' => [w, d, h], 'back' => { 'thickness' => bt, 'mount' => mount }, 'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end
 
     # Kích thước bao (mm) đã sắp xếp: [dày, rộng, dài]. Dùng bounds trong hệ cha (đủ cho ván đặt thẳng trục).
