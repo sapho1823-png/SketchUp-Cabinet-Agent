@@ -22,7 +22,7 @@ module CabinetAgent
       'back_covers_bottom_with_plinth' => true, # có len chân thì hậu trùm đáy
       'back_to_floor' => true,       # hậu phủ hết xuống tới sàn, che len chân
       'plinth_recess' => 0,          # len chân trước chỉ lùi khi anh yêu cầu
-      'outer_plinth_max' => 2400,    # len chân ngoài chạy suốt dãy, mỗi tấm tối đa 2400
+      'outer_plinth_max' => 2400,    # len chân ngoài: mỗi tấm <= 2400, nối tại hông chung 2 tủ; tên 'Tủ 1+Tủ 2-Len chân ngoài'
       'side_plinth' => false,        # không len chân hông cho tủ đầu dãy
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)

@@ -142,23 +142,40 @@ module CabinetAgent
       list
     end
 
-    # Len chân ngoài chạy suốt dãy tủ: gộp các khoảng X liền nhau (lệch <= tol) thành dãy,
-    # mỗi dãy chia đều thành các tấm dài không quá max_len.
-    # ranges: [[x0, x1], ...] -> [[x, dài], ...]
-    def outer_plinth_pieces(ranges, max_len, tol: 1.0)
+    # Len chân ngoài chạy suốt dãy tủ: gộp các tủ liền nhau (lệch <= tol) thành dãy.
+    # Mỗi tấm <= max_len, mối nối ưu tiên đặt tại hông chung giữa 2 tủ; một tủ dài hơn max_len thì chia đều tủ đó.
+    # items: [[x0, x1, tên], ...] -> [[x, dài, [tên tủ]], ...]
+    def outer_plinth_pieces(items, max_len, tol: 1.0)
       runs = []
-      ranges.sort_by(&:first).each do |a, b|
-        if runs.any? && a - runs.last[1] <= tol
-          runs.last[1] = [runs.last[1], b].max
+      items.sort_by(&:first).each do |a, b, n|
+        if runs.any? && a - runs.last.last[1] <= tol
+          runs.last << [a, b, n]
         else
-          runs << [a, b]
+          runs << [[a, b, n]]
         end
       end
-      runs.flat_map do |a, b|
-        len = (b - a).to_f
-        n = [(len / max_len).ceil, 1].max
-        Array.new(n) { |i| [a + i * len / n, len / n] }
+      pieces = []
+      runs.each do |cabs|
+        cur = nil
+        cabs.each do |a, b, n|
+          if cur && b - cur[0] <= max_len + 1e-6
+            cur[1] = b
+            cur[2] << n
+            next
+          end
+          pieces << [cur[0], cur[1] - cur[0], cur[2]] if cur
+          len = (b - a).to_f
+          if len > max_len
+            k = (len / max_len).ceil
+            k.times { |i| pieces << [a + i * len / k, len / k, [n]] }
+            cur = nil
+          else
+            cur = [a, b, [n]]
+          end
+        end
+        pieces << [cur[0], cur[1] - cur[0], cur[2]] if cur
       end
+      pieces
     end
 
     # Dựng len chân ngoài cho các tủ (group). Đặt ở mặt trước tủ (lùi plinth_recess), cao = len chân tủ.
@@ -172,22 +189,31 @@ module CabinetAgent
       max_len = (p.get('outer_plinth_max') || 2400).to_f
       # Nằm ngay trước len chân từng tủ (len tủ lùi thì len ngoài lùi theo)
       y = cabinets.map { |g| g.transformation.origin.y.to_mm + g.get_attribute(ATTR, 'plinth_front_y').to_f }.min - t
-      pieces = outer_plinth_pieces(cabinets.map { |g| [g.bounds.min.x.to_mm, g.bounds.max.x.to_mm] }, max_len)
+      pieces = outer_plinth_pieces(cabinets.map { |g| [g.bounds.min.x.to_mm, g.bounds.max.x.to_mm, g.name] }, max_len)
       model = Sketchup.active_model
       grp = model.active_entities.add_group
-      first = cabinets.min_by { |g| g.bounds.min.x }
-      grp.name = p.part_name(first.name, 'plinth_outer')
-      # Vẽ lại thì thay lớp len ngoài cũ cùng tên
+      ordered = cabinets.sort_by { |g| g.bounds.min.x }
+      grp.name = p.part_name(ordered.map(&:name).join('+'), 'plinth_outer')
+      # Vẽ lại thì thay lớp len ngoài cũ cùng tên hoặc của cùng các tủ
+      names = ordered.map(&:name)
       old = model.active_entities.grep(Sketchup::Group).select do |g|
-        g != grp && g.name == grp.name && g.get_attribute(ATTR, 'part') == 'plinth_outer_group'
+        next false if g == grp || g.get_attribute(ATTR, 'part') != 'plinth_outer_group'
+        g.name == grp.name || (g.get_attribute(ATTR, 'cabinets').to_s.split('|') & names).any?
       end
       model.active_entities.erase_entities(old) unless old.empty?
       mark(grp, part: 'plinth_outer_group')
+      grp.set_attribute(ATTR, 'cabinets', names.join('|'))
       tags = p.get('tags') || {}
       mats = p.get('materials') || {}
-      parts = pieces.each_with_index.map do |(x, len), i|
-        name = p.part_name(first.name, 'plinth_outer', pieces.size > 1 ? i + 1 : nil)
-        panel(grp.entities, name, x, y, 0, len, t, plinth, tag: tags['carcass'], material: mats['carcass'], part: 'plinth_outer')
+      # Tên: "Tủ 1+Tủ 2-Len chân ngoài"; tủ quá dài bị chia thì đánh số
+      counts = Hash.new(0)
+      pieces.each { |_, _, ns| counts[ns.join('+')] += 1 }
+      seen = Hash.new(0)
+      parts = pieces.map do |x, len, ns|
+        code = ns.join('+')
+        n = counts[code] > 1 ? (seen[code] += 1) : nil
+        panel(grp.entities, p.part_name(code, 'plinth_outer', n), x, y, 0, len, t, plinth,
+              tag: tags['carcass'], material: mats['carcass'], part: 'plinth_outer')
       end
       { 'group' => grp.name, 'pieces' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end

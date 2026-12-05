@@ -168,15 +168,18 @@ end
 
 class TestOuterPlinth < Minitest::Test
   B = CabinetAgent::Builder
-  def test_split_runs
-    pcs = B.outer_plinth_pieces([[600, 1500], [0, 600], [1500, 2700], [3000, 3600]], 2400)
-    # dãy 0..2700 dài 2700 -> 2 tấm 1350; dãy 3000..3600 -> 1 tấm
-    assert_equal [[0, 1350.0], [1350.0, 1350.0], [3000, 600]], pcs.map { |x, l| [x, l] }
+  def test_split_at_cabinet_sides
+    pcs = B.outer_plinth_pieces([[900, 1800, 'D2'], [0, 900, 'D1'], [1800, 2700, 'D3'], [3000, 3600, 'E']], 2400)
+    assert_equal [[0, 1800, %w[D1 D2]], [1800, 900, %w[D3]], [3000, 600, %w[E]]], pcs
   end
 
   def test_exact_limit
-    assert_equal 1, B.outer_plinth_pieces([[0, 2400]], 2400).size
-    assert_equal 2, B.outer_plinth_pieces([[0, 2401]], 2400).size
+    assert_equal [[0, 2400, %w[A B]]], B.outer_plinth_pieces([[0, 1200, 'A'], [1200, 2400, 'B']], 2400)
+  end
+
+  def test_long_single_cabinet
+    pcs = B.outer_plinth_pieces([[0, 600, 'A'], [600, 3600, 'B']], 2400)
+    assert_equal [[0, 600, %w[A]], [600, 1500.0, %w[B]], [2100.0, 1500.0, %w[B]]], pcs
   end
 end
 
