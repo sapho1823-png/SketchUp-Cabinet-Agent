@@ -179,3 +179,11 @@ class TestOuterPlinth < Minitest::Test
     assert_equal 2, B.outer_plinth_pieces([[0, 2401]], 2400).size
   end
 end
+
+class TestNotch < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_notch_profile
+    assert_equal [[69, 0], [600, 0], [600, 2000], [19, 2000], [19, 100], [69, 100]], B.notched_side_profile(19, 581, 0, 2000, 50, 100)
+    assert_equal 4, B.notched_side_profile(19, 581, 0, 2000, 0, 100).size
+  end
+end

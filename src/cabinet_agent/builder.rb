@@ -23,6 +23,26 @@ module CabinetAgent
       grp
     end
 
+    # Ván dựng từ biên dạng trong mặt YZ (mm), đùn theo X một đoạn dx. Dùng cho hông có khấu.
+    def profile_panel(entities, name, x, pts_yz, dx, tag: nil, material: nil, part: nil)
+      grp = entities.add_group
+      pts = pts_yz.map { |y, z| Geom::Point3d.new(mm(x), mm(y), mm(z)) }
+      face = grp.entities.add_face(pts)
+      face.reverse! if face.normal.x < 0
+      face.pushpull(mm(dx))
+      grp.name = name
+      mark(grp, part: part)
+      apply_tag(grp, tag)
+      apply_material(grp, material)
+      grp
+    end
+
+    # Biên dạng hông (Y, Z) có khấu ở góc trước-dưới (rộng ny theo Y, cao nz theo Z)
+    def notched_side_profile(y0, d, z0, z1, ny, nz)
+      return [[y0, z0], [y0 + d, z0], [y0 + d, z1], [y0, z1]] unless ny.positive? && nz.positive?
+      [[y0 + ny, z0], [y0 + d, z0], [y0 + d, z1], [y0, z1], [y0, z0 + nz], [y0 + ny, z0 + nz]]
+    end
+
     def mark(grp, part: nil)
       grp.set_attribute(ATTR, 'by_agent', true)
       grp.set_attribute(ATTR, 'part', part.to_s) if part
@@ -149,19 +169,24 @@ module CabinetAgent
       plinth = heights.max
       raise ArgumentError, 'Các tủ không có len chân' unless plinth.positive?
       t = (p.get('thickness') || 17).to_f
-      recess = (p.get('plinth_recess') || 0).to_f
       max_len = (p.get('outer_plinth_max') || 2400).to_f
-      y = cabinets.map { |g| g.bounds.min.y.to_mm }.min + recess
+      # Nằm ngay trước len chân từng tủ (len tủ lùi thì len ngoài lùi theo)
+      y = cabinets.map { |g| g.transformation.origin.y.to_mm + g.get_attribute(ATTR, 'plinth_front_y').to_f }.min - t
       pieces = outer_plinth_pieces(cabinets.map { |g| [g.bounds.min.x.to_mm, g.bounds.max.x.to_mm] }, max_len)
       model = Sketchup.active_model
       grp = model.active_entities.add_group
-      grp.name = p.get('naming.parts.plinth_outer') || 'Len chân ngoài'
+      first = cabinets.min_by { |g| g.bounds.min.x }
+      grp.name = p.part_name(first.name, 'plinth_outer')
+      # Vẽ lại thì thay lớp len ngoài cũ cùng tên
+      old = model.active_entities.grep(Sketchup::Group).select do |g|
+        g != grp && g.name == grp.name && g.get_attribute(ATTR, 'part') == 'plinth_outer_group'
+      end
+      model.active_entities.erase_entities(old) unless old.empty?
       mark(grp, part: 'plinth_outer_group')
       tags = p.get('tags') || {}
       mats = p.get('materials') || {}
-      label = grp.name
       parts = pieces.each_with_index.map do |(x, len), i|
-        name = pieces.size > 1 ? "#{label} #{i + 1}" : label
+        name = p.part_name(first.name, 'plinth_outer', pieces.size > 1 ? i + 1 : nil)
         panel(grp.entities, name, x, y, 0, len, t, plinth, tag: tags['carcass'], material: mats['carcass'], part: 'plinth_outer')
       end
       { 'group' => grp.name, 'pieces' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
@@ -242,13 +267,20 @@ module CabinetAgent
       ct, cm = tags['carcass'], mats['carcass']
 
       parts = []
+      recess = (opts['plinth_recess'] || p.get('plinth_recess') || 0).to_f
       carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback, bottom_d: bl[:bottom_d]).each do |part, (x, y, z, dx, dy, dz)|
-        parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+        if %w[left right].include?(part) && recess.positive? && plinth.positive? && z.zero?
+          # Len chân lùi vào thì khấu góc trước-dưới của 2 hông
+          prof = notched_side_profile(y0 + y, dy, z, z + dz, setback + recess, plinth)
+          parts << profile_panel(e, p.part_name(code, part), x, prof, dx, tag: ct, material: cm, part: part)
+        else
+          parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+        end
       end
       # Len chân: mặt trước hậu (hoặc mép sau hông nếu hậu áp sau). Lùi chỉ khi anh yêu cầu.
       outer.set_attribute(ATTR, 'plinth', plinth)
+      outer.set_attribute(ATTR, 'plinth_front_y', y0 + setback + recess) # mặt trước len chân (mm, trong tủ)
       back_face = mount == 'overlay' ? bl[:side_d] : bl[:back][1]
-      recess = (opts['plinth_recess'] || p.get('plinth_recess') || 0).to_f
       plinth_layout(w, t, plinth, setback + recess, back_face,
                     start_w: (p.get('plinth_mid_from') || 600).to_f,
                     step_w: (p.get('plinth_mid_step') || 300).to_f,

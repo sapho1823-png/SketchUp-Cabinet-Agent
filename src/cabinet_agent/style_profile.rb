@@ -61,6 +61,8 @@ module CabinetAgent
         'Đáy phủ hông thì hạ sát sàn, không len chân',
         'Len chân trước chỉ lùi khi anh yêu cầu; len chân giữa cao bằng trước/sau; không tag/vật liệu riêng; mặc định không len chân hông',
         'Nhiều tủ sát nhau: ngoài len chân riêng từng tủ còn 1 lớp Len chân ngoài chạy suốt dãy, mỗi tấm tối đa 2400, chia đều',
+        'Len chân ngoài áp sát ngay trước len chân từng tủ; len tủ lùi thì len ngoài lùi theo. Tên theo tủ đầu dãy: Bếp Dưới-Len chân ngoài 1',
+        'Len chân tủ lùi vào thì khấu góc trước-dưới của 2 hông',
         'Có len chân thì hậu trùm đáy: đáy dừng ở mặt trước hậu, hậu phủ hết xuống tới sàn (che len chân)',
         'Hông bao đáy: len chân trước lùi bằng mép đáy, len chân sau sát hậu; tủ phủ bì >= 600 thêm 1 len chân giữa vuông góc, mỗi 300 thêm 1, chia đều',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
