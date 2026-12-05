@@ -58,7 +58,12 @@
 </section>
 
 <section id="set">
-  <label>Anthropic API key</label>
+  <label>Bộ não</label>
+  <select id="engine">
+    <option value="claude_code">Claude Code (gói Claude đang có, không cần API key)</option>
+    <option value="api">Anthropic API (cần API key, nhanh hơn)</option>
+  </select>
+  <label>Anthropic API key (chỉ cho chế độ API)</label>
   <input id="api_key" type="password" placeholder="sk-ant-...">
   <label>Model</label>
   <select id="model_lock">
@@ -102,6 +107,7 @@
   function setState(s) {
     const c = s.config;
     $('api_key').value = c.api_key || '';
+    $('engine').value = c.engine || 'claude_code';
     $('model_lock').value = c.model_lock;
     $('learn_enabled').checked = !!c.learn_enabled;
     $('learn_batch').value = c.learn_batch;
@@ -137,7 +143,7 @@
   $('learn').onclick = () => call('learn_now');
   $('saveProfile').onclick = () => call('save_profile', $('profile').value);
   $('saveSet').onclick = () => call('save_settings', JSON.stringify({
-    api_key: $('api_key').value, model_lock: $('model_lock').value,
+    engine: $('engine').value, api_key: $('api_key').value, model_lock: $('model_lock').value,
     learn_enabled: $('learn_enabled').checked, learn_batch: parseInt($('learn_batch').value || '20', 10),
     codex_enabled: $('codex_enabled').checked, codex_command: $('codex_command').value || 'codex',
     auto_update_check: $('auto_update_check').checked

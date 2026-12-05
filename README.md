@@ -23,7 +23,8 @@ API key, style profile, nhật ký học lưu ở `%APPDATA%\CabinetAgent`, khô
 
 ## Hai cách dùng
 
-- **Khung chat trong SketchUp** (cần Anthropic API key, mô tả bên dưới).
+- **Khung chat trong SketchUp, bộ não Claude Code** (mặc định): dùng gói Claude đang có, không cần API key. Cần Claude Code CLI: `npm i -g @anthropic-ai/claude-code`, chạy `claude` một lần để đăng nhập. Khung chat chuyển lệnh sang `claude -p`, Claude Code vẽ lại qua MCP kp-sketchup và làm theo CLAUDE.md.
+- **Khung chat trong SketchUp, bộ não API**: nhanh hơn, cần Anthropic API key (chọn trong tab Cài đặt).
 - **Qua Claude Desktop / Claude Code** bằng cầu nối SketchUp MCP, dùng gói Claude có sẵn: xem [CLAUDE.md](CLAUDE.md).
 
 ## Dùng khung chat

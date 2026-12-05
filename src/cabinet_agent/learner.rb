@@ -94,6 +94,7 @@ module CabinetAgent
     # Haiku đọc nhật ký mới + profile, trả về thay đổi đề xuất và mâu thuẫn
     def summarize
       return unless File.exist?(log_path)
+      return if Config['api_key'].to_s.empty? # chế độ Claude Code: Claude tự học theo CLAUDE.md
       @new_events = 0
       lines = File.readlines(log_path, encoding: 'UTF-8').last(400)
       prompt = <<~TXT

@@ -29,11 +29,15 @@ module CabinetAgent
 
     def reset
       @messages = []
+      ClaudeCodeBridge.reset
     end
 
     def ask(text)
       return @ui.notify('Agent đang làm, chờ chút...') if @busy
       @busy = true
+      if Config['engine'] == 'claude_code'
+        return ClaudeCodeBridge.ask(text, @ui) { @busy = false }
+      end
       @failures = 0
       @steps = 0
       @route = Router.pick(text)

@@ -7,6 +7,10 @@ module CabinetAgent
   module Config
     DEFAULTS = {
       'api_key' => '',
+      'engine' => 'claude_code',     # claude_code (gói Claude, không cần key) | api
+      'claude_command' => 'claude',
+      'claude_cwd' => '',            # trống = thư mục chứa repo
+      'claude_allowed_tools' => 'mcp__kp-sketchup',
       'model_lock' => 'auto',        # auto | haiku | sonnet | opus
       'codex_enabled' => false,
       'codex_command' => 'codex',    # đường dẫn codex CLI

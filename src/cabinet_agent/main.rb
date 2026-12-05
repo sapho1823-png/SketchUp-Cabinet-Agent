@@ -1,7 +1,7 @@
 require 'sketchup.rb'
 
 module CabinetAgent
-  %w[config style_profile claude_client router builder tools learner codex_bridge agent updater ui_panel].each do |f|
+  %w[config style_profile claude_client router builder tools learner codex_bridge claude_code_bridge agent updater ui_panel].each do |f|
     require File.join(PLUGIN_DIR, f)
   end
 

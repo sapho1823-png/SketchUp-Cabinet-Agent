@@ -6,7 +6,7 @@ module CabinetAgent
   module Updater
     BRANCH = 'main'.freeze
     # Thứ tự nạp lại code (main.rb không nạp lại để tránh tạo menu/observer trùng)
-    RELOAD = %w[config style_profile claude_client router builder tools learner codex_bridge agent updater ui_panel].freeze
+    RELOAD = %w[config style_profile claude_client router builder tools learner codex_bridge claude_code_bridge agent updater ui_panel].freeze
 
     @jobs ||= []
     @timer ||= nil
