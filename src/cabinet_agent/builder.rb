@@ -198,7 +198,12 @@ module CabinetAgent
       names = ordered.map(&:name)
       old = model.active_entities.grep(Sketchup::Group).select do |g|
         next false if g == grp || g.get_attribute(ATTR, 'part') != 'plinth_outer_group'
-        g.name == grp.name || (g.get_attribute(ATTR, 'cabinets').to_s.split('|') & names).any?
+        cabs = g.get_attribute(ATTR, 'cabinets').to_s
+        next true if g.name == grp.name || (cabs.split('|') & names).any?
+        # Lớp len ngoài vẽ từ bản cũ (chưa có 'cabinets'): xoá nếu nằm chồng dãy tủ
+        cabs.empty? && ordered.any? do |c|
+          g.bounds.min.x < c.bounds.max.x && g.bounds.max.x > c.bounds.min.x
+        end
       end
       model.active_entities.erase_entities(old) unless old.empty?
       mark(grp, part: 'plinth_outer_group')
