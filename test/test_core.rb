@@ -123,14 +123,19 @@ end
 
 class TestPlinth < Minitest::Test
   B = CabinetAgent::Builder
-  def mids(w) = B.plinth_layout(w, 17, 100, 0, 521).count { |p, _, _| p == 'plinth_mid' }
+  def mids(w, basis = 'overall') = B.plinth_layout(w, 17, 100, 0, 521, basis: basis).count { |p, _, _| p == 'plinth_mid' }
 
-  def test_mid_count
-    assert_equal 0, mids(600)  # lòng 566
-    assert_equal 1, mids(634)  # lòng 600
-    assert_equal 1, mids(900)  # lòng 866
-    assert_equal 2, mids(934)  # lòng 900
-    assert_equal 3, mids(1234) # lòng 1200
+  def test_mid_count_overall
+    assert_equal 0, mids(599)
+    assert_equal 1, mids(600)
+    assert_equal 1, mids(899)
+    assert_equal 2, mids(900)
+    assert_equal 3, mids(1200)
+  end
+
+  def test_mid_count_inner
+    assert_equal 0, mids(600, 'inner')
+    assert_equal 1, mids(634, 'inner')
   end
 
   def test_positions
@@ -140,7 +145,7 @@ class TestPlinth < Minitest::Test
     assert_equal [17, 0, 0, 900, 17, 100], front
     assert_equal [17, 504, 0, 900, 17, 100], back
     m = l.select { |p, _, _| p == 'plinth_mid' }.map { |_, n, b| [n, b[0], b[1], b[4]] }
-    assert_equal [[1, 317 - 8.5, 17, 487], [2, 617 - 8.5, 17, 487]], m
+    assert_equal [[1, 317 - 8.5, 17, 487], [2, 617 - 8.5, 17, 487]], m # 934 phủ bì -> 2 chân
   end
 
   def test_no_plinth

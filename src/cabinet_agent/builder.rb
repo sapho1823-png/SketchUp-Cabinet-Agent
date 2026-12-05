@@ -99,12 +99,14 @@ module CabinetAgent
     # giữa vuông góc 2 len chân khi lòng >= 600: thêm 1 cái, mỗi 300 thêm 1, chia đều.
     # front_y: mép trước đáy; back_y: mặt trước hậu (y tính từ mặt trước thùng).
     # Trả về [[part, n, [x, y, z, dx, dy, dz]], ...]
-    def plinth_layout(w, t, plinth, front_y, back_y, start_w: 600, step_w: 300)
+    # basis: 'overall' (theo phủ bì, mặc định) | 'inner' (theo lòng giữa 2 hông) để đếm số len chân giữa
+    def plinth_layout(w, t, plinth, front_y, back_y, start_w: 600, step_w: 300, basis: 'overall')
       return [] unless plinth.positive?
       inner = w - 2 * t
       list = [['plinth_front', nil, [t, front_y, 0, inner, t, plinth]],
               ['plinth_back', nil, [t, back_y - t, 0, inner, t, plinth]]]
-      mids = inner >= start_w ? 1 + ((inner - start_w) / step_w).floor : 0
+      size = basis == 'inner' ? inner : w
+      mids = size >= start_w ? 1 + ((size - start_w) / step_w).floor : 0
       span = back_y - t - (front_y + t)
       mids.times do |i|
         cx = t + inner * (i + 1) / (mids + 1)
@@ -193,7 +195,8 @@ module CabinetAgent
       back_face = mount == 'overlay' ? bl[:side_d] : bl[:back][1]
       plinth_layout(w, t, plinth, setback, back_face,
                     start_w: (p.get('plinth_mid_from') || 600).to_f,
-                    step_w: (p.get('plinth_mid_step') || 300).to_f).each do |part, n, (x, y, z, dx, dy, dz)|
+                    step_w: (p.get('plinth_mid_step') || 300).to_f,
+                    basis: (p.get('plinth_mid_basis') || 'overall').to_s).each do |part, n, (x, y, z, dx, dy, dz)|
         parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
       end
       bx, by, bz, bdx, bdy, bdz = bl[:back]
