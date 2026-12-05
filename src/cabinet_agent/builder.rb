@@ -95,6 +95,24 @@ module CabinetAgent
       end
     end
 
+    # Len chân (chỉ kiểu hông bao đáy): trước lùi bằng mép đáy, sau sát hậu,
+    # giữa vuông góc 2 len chân khi lòng >= 600: thêm 1 cái, mỗi 300 thêm 1, chia đều.
+    # front_y: mép trước đáy; back_y: mặt trước hậu (y tính từ mặt trước thùng).
+    # Trả về [[part, n, [x, y, z, dx, dy, dz]], ...]
+    def plinth_layout(w, t, plinth, front_y, back_y, start_w: 600, step_w: 300)
+      return [] unless plinth.positive?
+      inner = w - 2 * t
+      list = [['plinth_front', nil, [t, front_y, 0, inner, t, plinth]],
+              ['plinth_back', nil, [t, back_y - t, 0, inner, t, plinth]]]
+      mids = inner >= start_w ? 1 + ((inner - start_w) / step_w).floor : 0
+      span = back_y - t - (front_y + t)
+      mids.times do |i|
+        cx = t + inner * (i + 1) / (mids + 1)
+        list << ['plinth_mid', mids > 1 ? i + 1 : nil, [cx - t / 2.0, front_y + t, 0, t, span, plinth]]
+      end
+      list
+    end
+
     # Bố trí thùng (thuần toán, mm, so với góc trái-trước-dưới của tủ; y tính từ mặt trước thùng).
     # top_joint / bottom_joint: inside (hông bao nắp/đáy) | overlay (nắp/đáy phủ lên hông).
     # plinth: chừa len chân (đáy nâng lên); setback: nắp/đáy lùi so với mép trước.
@@ -139,6 +157,7 @@ module CabinetAgent
       top_joint = (opts['top_joint'] || p.get('top_joint') || 'inside').to_s
       bottom_joint = (opts['bottom_joint'] || p.get('bottom_joint') || 'inside').to_s
       plinth = (opts['plinth'] || p.get('plinth_height') || 0).to_f
+      plinth = 0.0 if bottom_joint == 'overlay' # đáy phủ hông thì hạ sát sàn
       setback = (opts['setback'] || p.get('top_bottom_setback') || 0).to_f
       dt = (p.get('door_thickness') || t).to_f
       edge = (p.get('door_gap_edge') || 1.5).to_f
@@ -169,6 +188,13 @@ module CabinetAgent
       parts = []
       carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback).each do |part, (x, y, z, dx, dy, dz)|
         parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+      end
+      # Len chân: mặt trước hậu (hoặc mép sau hông nếu hậu áp sau)
+      back_face = mount == 'overlay' ? bl[:side_d] : bl[:back][1]
+      plinth_layout(w, t, plinth, setback, back_face,
+                    start_w: (p.get('plinth_mid_from') || 600).to_f,
+                    step_w: (p.get('plinth_mid_step') || 300).to_f).each do |part, n, (x, y, z, dx, dy, dz)|
+        parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
       end
       bx, by, bz, bdx, bdy, bdz = bl[:back]
       back = panel(e, p.part_name(code, 'back'), bx, y0 + by, bz, bdx, bdy, bdz, tag: tags['back'], material: mats['back'], part: 'back')

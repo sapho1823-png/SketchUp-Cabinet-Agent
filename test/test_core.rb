@@ -120,3 +120,30 @@ class TestCarcass < Minitest::Test
     assert_equal [10, 521, 110, 780, 10, 600], b # lòng 117..703 = 586, +14 rãnh
   end
 end
+
+class TestPlinth < Minitest::Test
+  B = CabinetAgent::Builder
+  def mids(w) = B.plinth_layout(w, 17, 100, 0, 521).count { |p, _, _| p == 'plinth_mid' }
+
+  def test_mid_count
+    assert_equal 0, mids(600)  # lòng 566
+    assert_equal 1, mids(634)  # lòng 600
+    assert_equal 1, mids(900)  # lòng 866
+    assert_equal 2, mids(934)  # lòng 900
+    assert_equal 3, mids(1234) # lòng 1200
+  end
+
+  def test_positions
+    l = B.plinth_layout(934, 17, 100, 0, 521)
+    front = l.find { |p, _, _| p == 'plinth_front' }[2]
+    back = l.find { |p, _, _| p == 'plinth_back' }[2]
+    assert_equal [17, 0, 0, 900, 17, 100], front
+    assert_equal [17, 504, 0, 900, 17, 100], back
+    m = l.select { |p, _, _| p == 'plinth_mid' }.map { |_, n, b| [n, b[0], b[1], b[4]] }
+    assert_equal [[1, 317 - 8.5, 17, 487], [2, 617 - 8.5, 17, 487]], m
+  end
+
+  def test_no_plinth
+    assert_empty B.plinth_layout(800, 17, 0, 0, 521)
+  end
+end
