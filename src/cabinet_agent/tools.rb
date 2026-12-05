@@ -26,7 +26,8 @@ module CabinetAgent
           width: NUM, height: NUM, depth: NUM,
           x: NUM, y: NUM, z: NUM,
           shelves: { type: 'integer' }, doors: { type: 'integer' },
-          thickness: NUM, back_thickness: NUM
+          thickness: NUM, back_thickness: NUM,
+          replace: { type: 'boolean', description: 'true = xóa tủ cùng mã rồi vẽ lại tại chỗ cũ' }
         }, %w[code width height depth]) },
       { name: 'add_panel',
         description: 'Thêm một tấm ván hộp (mm) vào group cha (hoặc model). Dùng cho chi tiết lẻ: vách, chân, nẹp.',
@@ -136,6 +137,13 @@ module CabinetAgent
 
     # ---------- Ghi ----------
     def create_cabinet(input)
+      name = StyleProfile.cabinet_name(input['code'])
+      old = model.entities.grep(Sketchup::Group).select { |g| g.name == name }
+      unless old.empty?
+        raise "Mã tủ #{input['code']} đã có trong model. Hỏi anh: đổi mã khác, hay vẽ lại (truyền 'replace'=>true để xóa tủ cũ)." unless input['replace']
+        input = input.merge('x' => old.first.bounds.min.x.to_mm) if input['x'].nil?
+        model.entities.erase_entities(old)
+      end
       res = Builder.cabinet(input)
       Learner.note_agent_entities
       res.to_json
@@ -144,6 +152,9 @@ module CabinetAgent
     def add_panel(input)
       parent = input['parent'].to_s.empty? ? nil : find(input['parent'])
       ents = parent ? parent.entities : model.active_entities
+      if ents.grep(Sketchup::Group).any? { |g| g.name == input['name'] }
+        raise "Đã có ván tên '#{input['name']}' ở đây. create_cabinet đã tạo đủ ván, không thêm lại."
+      end
       g = Builder.panel(ents, input['name'], *%w[x y z dx dy dz].map { |k| input[k].to_f },
                         tag: input['tag'], material: input['material'], part: input['part'])
       Learner.note_agent_entities
