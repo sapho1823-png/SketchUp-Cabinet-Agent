@@ -63,3 +63,7 @@ Cài Node.js, `npm i -g @openai/codex`, chạy `codex login` (tài khoản ChatG
 ## Phát triển
 
 Kiểm thử phần không cần SketchUp: `ruby test/test_core.rb`
+
+## Việc để sau (anh Phong sẽ bổ sung quy tắc)
+
+- Rãnh soi hậu: khoét dạng group 2D trên hông/nóc/đáy để xuất thẳng cutlist gia công. Hiện chỉ tính kích thước hậu ăn rãnh.
