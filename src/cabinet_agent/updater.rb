@@ -60,7 +60,9 @@ module CabinetAgent
     def reload!
       verbose = $VERBOSE
       $VERBOSE = nil # bỏ cảnh báo định nghĩa lại hằng
-      RELOAD.each { |f| load File.join(PLUGIN_DIR, "#{f}.rb") }
+      # Nạp updater.rb trước để lấy danh sách file mới nhất (bản mới có thể thêm file)
+      load File.join(PLUGIN_DIR, 'updater.rb')
+      Updater::RELOAD.each { |f| load File.join(PLUGIN_DIR, "#{f}.rb") }
     ensure
       $VERBOSE = verbose
     end

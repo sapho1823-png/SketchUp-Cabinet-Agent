@@ -21,11 +21,18 @@ module CabinetAgent
       @session_id = nil
     end
 
+    # Tìm Claude Code CLI: cấu hình > bản cài native (~/.local/bin) > npm (claude.cmd) > PATH
     def command
       cmd = Config['claude_command'].to_s
-      cmd = 'claude' if cmd.empty?
-      # npm trên Windows cài dạng claude.cmd
-      Sketchup.platform == :platform_win && cmd == 'claude' ? 'claude.cmd' : cmd
+      return cmd unless cmd.empty? || cmd == 'claude'
+      win = Sketchup.platform == :platform_win
+      native = File.join(Dir.home, '.local', 'bin', win ? 'claude.exe' : 'claude')
+      return native if File.exist?(native)
+      if win && ENV['APPDATA']
+        npm = File.join(ENV['APPDATA'], 'npm', 'claude.cmd')
+        return npm if File.exist?(npm)
+      end
+      win ? 'claude.cmd' : 'claude'
     end
 
     def workdir
