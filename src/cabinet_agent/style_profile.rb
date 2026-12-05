@@ -33,6 +33,7 @@ module CabinetAgent
         'Cánh cách thùng tủ 2mm',
         'Cánh hở với nhau tổng 3mm, hở với mép ngoài 1,5mm',
         'Tên bộ phận tiếng Việt có dấu, dấu nối -, mã tủ trước, số thứ tự dạng Đợt 1',
+        'Chỉ có 1 ván cùng loại thì không đánh số: Bếp Dưới-Đợt, Bếp Dưới-Cánh',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
       ],
       'version' => 1
