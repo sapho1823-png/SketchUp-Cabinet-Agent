@@ -80,9 +80,10 @@ module CabinetAgent
     # Tọa độ y tính từ mặt trước thùng; cd = sâu thùng (gồm hậu).
     # z0..h: chiều cao thùng (z0 = chiều cao len chân); lòng thùng theo Z là z0+t .. h-t.
     # Trả về { side_d: sâu hông/nắp/đáy, inner_d: khoảng trống trước hậu, back: [x, y, z, dx, dy, dz] }
-    # cover_bottom: hậu trùm đáy (đáy dừng ở mặt trước hậu, hậu kéo xuống bằng mặt dưới đáy).
+    # cover_bottom: hậu trùm đáy (đáy dừng ở mặt trước hậu). to_floor: hậu kéo xuống tới sàn (che len chân),
+    # không thì kéo xuống bằng mặt dưới đáy.
     # Trả thêm bottom_d: chiều sâu đáy.
-    def back_layout(w, h, cd, t, bt, mount, offset, groove, z0 = 0, cover_bottom: false)
+    def back_layout(w, h, cd, t, bt, mount, offset, groove, z0 = 0, cover_bottom: false, to_floor: true)
       zi = z0 + t
       hi = h - t - zi
       case mount.to_s
@@ -91,7 +92,8 @@ module CabinetAgent
         g = mount.to_s == 'groove' ? groove : 0
         x, dx = t - g, w - 2 * t + 2 * g
         if cover_bottom
-          { side_d: cd, inner_d: y, bottom_d: y, back: [x, y, z0, dx, bt, h - t + g - z0] }
+          zb = to_floor ? 0 : z0
+          { side_d: cd, inner_d: y, bottom_d: y, back: [x, y, zb, dx, bt, h - t + g - zb] }
         else
           { side_d: cd, inner_d: y, bottom_d: cd, back: [x, y, zi - g, dx, bt, hi + 2 * g] }
         end
@@ -181,7 +183,8 @@ module CabinetAgent
       y0 = cd[:front] # mặt trước thùng
       bl = back_layout(w, h, cd[:carcass], t, bt, mount,
                        (p.get('back_offset') || 10).to_f, (p.get('back_groove_depth') || 7).to_f, plinth,
-                       cover_bottom: plinth.positive? && p.get('back_covers_bottom_with_plinth') != false)
+                       cover_bottom: plinth.positive? && p.get('back_covers_bottom_with_plinth') != false,
+                       to_floor: p.get('back_to_floor') != false)
       raise ArgumentError, "Sâu #{d} quá nhỏ" unless bl[:inner_d] > 20
 
       tags = p.get('tags') || {}

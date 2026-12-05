@@ -156,8 +156,10 @@ end
 class TestBackCoverBottom < Minitest::Test
   B = CabinetAgent::Builder
   def test_groove_cover_bottom
-    l = B.back_layout(1200, 2000, 581, 17, 10, 'groove', 10, 7, 100, cover_bottom: true)
+    l = B.back_layout(1200, 2000, 581, 17, 10, 'groove', 10, 7, 100, cover_bottom: true, to_floor: false)
     assert_equal [10, 561, 100, 1180, 10, 1890], l[:back] # z 100 -> 1990 (ăn rãnh nắp 7)
+    f = B.back_layout(1200, 2000, 581, 17, 10, 'groove', 10, 7, 100, cover_bottom: true)
+    assert_equal [10, 561, 0, 1180, 10, 1990], f[:back] # tới sàn
     assert_equal 561, l[:bottom_d]
     c = B.carcass_layout(1200, 2000, l[:side_d], 17, 'inside', 'inside', 100, 0, bottom_d: l[:bottom_d]).to_h
     assert_equal [17, 0, 100, 1166, 561, 17], c['bottom']
