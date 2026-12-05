@@ -20,7 +20,7 @@ module CabinetAgent
         description: 'Đọc chi tiết các group đang chọn: tên, kích thước mm, tag, vật liệu, ván con.',
         input_schema: obj({}) },
       { name: 'create_cabinet',
-        description: 'Dựng thùng tủ theo tham số (mm), tự đặt tên/tag/vật liệu theo style profile. Gốc tọa độ là góc trái-trước-dưới.',
+        description: 'Dựng tủ theo tham số (mm), kích thước phủ bì tính cả cánh; tự đặt tên/tag/vật liệu, khe cánh theo style profile. Gốc là góc trái-trước-dưới. Bỏ trống x để đặt sát tủ cuối cùng.',
         input_schema: obj({
           code: { type: 'string', description: 'Mã tủ, ví dụ TB1, TT2' },
           width: NUM, height: NUM, depth: NUM,

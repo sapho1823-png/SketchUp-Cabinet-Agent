@@ -49,3 +49,24 @@ class TestMode < Minitest::Test
     assert_match(/LÀM VIỆC/, Config.mode_hint)
   end
 end
+
+module Geom; end
+require File.join(CabinetAgent::PLUGIN_DIR, 'builder')
+class TestLayout < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_two_doors
+    l = B.door_layout(800, 720, 2, 1.5, 3)
+    assert_in_delta 1.5, l[0][0]
+    assert_in_delta 397.0, l[0][2]   # (800 - 3 - 3) / 2
+    assert_in_delta 1.5 + 397 + 3, l[1][0]
+    assert_in_delta 800 - 1.5, l[1][0] + l[1][2]
+    assert_in_delta 717.0, l[0][3]
+  end
+
+  def test_depth_includes_door
+    c = B.carcass_depth(560, 2, 17, 2, true)
+    assert_in_delta 541.0, c[:carcass]
+    assert_in_delta 19.0, c[:front]
+    assert_in_delta 560.0, B.carcass_depth(560, 0, 17, 2, true)[:carcass]
+  end
+end

@@ -8,7 +8,11 @@ module CabinetAgent
       'thickness' => 17,
       'back_thickness' => 8,
       'back_inset' => 0,
-      'door_gap' => 2,
+      'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
+      'door_offset' => 2,            # cánh cách thùng tủ (mm)
+      'door_gap_between' => 3,       # khe giữa 2 cánh (tổng, mm)
+      'door_gap_edge' => 1.5,        # khe cánh với mép ngoài (mm)
+      'cabinet_spacing' => 0,        # tủ cạnh nhau đặt sát
       'naming' => {
         'cabinet' => '{code}',
         'part' => '{code}_{part}',
@@ -19,7 +23,12 @@ module CabinetAgent
       },
       'tags' => { 'carcass' => 'THUNG', 'door' => 'CANH', 'back' => 'HAU' },
       'materials' => { 'carcass' => 'MDF_Trang', 'door' => 'MDF_Trang', 'back' => 'HDF' },
-      'rules' => [],
+      'rules' => [
+        'Kích thước tủ là kích thước phủ toàn bộ, tính cả cánh',
+        'Tủ đặt cạnh nhau thì sát nhau',
+        'Cánh cách thùng tủ 2mm',
+        'Cánh hở với nhau tổng 3mm, hở với mép ngoài 1,5mm'
+      ],
       'version' => 1
     }.freeze
 
