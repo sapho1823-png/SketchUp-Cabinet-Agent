@@ -34,10 +34,30 @@ module CabinetAgent
       ent.layer = layers[tag_name] || layers.add(tag_name)
     end
 
+    # Màu mặc định theo tên vật liệu (vật liệu mới trong SketchUp có màu đen nếu không gán)
+    COLOR_HINTS = [
+      [/trang|white|tr[aắ]ng/i, [238, 236, 230]],
+      [/hdf|hau|back/i, [196, 168, 128]],
+      [/go|oak|soi|s[oồ]i|wood|walnut|[oó]c ch[oó]/i, [184, 142, 96]],
+      [/xam|gray|grey|x[aá]m/i, [150, 150, 150]],
+      [/den|black|đen/i, [45, 45, 45]],
+      [/kem|cream/i, [240, 228, 200]]
+    ].freeze
+
+    def color_for(name)
+      hit = COLOR_HINTS.find { |re, _| name.to_s =~ re }
+      return Sketchup::Color.new(*hit[1]) if hit
+      h = name.to_s.bytes.sum
+      Sketchup::Color.new(150 + h % 90, 150 + (h * 7) % 90, 150 + (h * 13) % 90)
+    end
+
     def apply_material(ent, mat_name)
       return if mat_name.to_s.empty?
       mats = Sketchup.active_model.materials
-      ent.material = mats[mat_name] || mats.add(mat_name)
+      mat = mats[mat_name] || mats.add(mat_name)
+      # Sửa vật liệu đen do bản trước tạo ra (không có texture)
+      mat.color = color_for(mat_name) if mat.texture.nil? && mat.color.to_a[0, 3] == [0, 0, 0]
+      ent.material = mat
     end
 
     # Thùng tủ cơ bản: 2 hông, nóc, đáy, hậu, đợt, cánh
