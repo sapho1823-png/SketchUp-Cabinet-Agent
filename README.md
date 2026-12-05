@@ -21,7 +21,12 @@ Muốn file .rbz để cài máy khác: `tools\build.ps1` (bản .rbz không t�
 
 API key, style profile, nhật ký học lưu ở `%APPDATA%\CabinetAgent`, không nằm trong repo.
 
-## Dùng
+## Hai cách dùng
+
+- **Khung chat trong SketchUp** (cần Anthropic API key, mô tả bên dưới).
+- **Qua Claude Desktop / Claude Code** bằng cầu nối SketchUp MCP, dùng gói Claude có sẵn: xem [CLAUDE.md](CLAUDE.md).
+
+## Dùng khung chat
 
 Gõ trong khung chat, ví dụ:
 - `vẽ tủ bếp dưới TB1 rộng 800 cao 720 sâu 560, 1 đợt, 2 cánh`
