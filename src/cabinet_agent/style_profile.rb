@@ -19,6 +19,7 @@ module CabinetAgent
       'plinth_mid_from' => 600,      # lòng tủ >= 600 thì thêm len chân giữa
       'plinth_mid_step' => 300,      # mỗi 300 thêm 1 len chân giữa
       'plinth_mid_basis' => 'overall', # đếm theo kích thước phủ bì
+      'back_covers_bottom_with_plinth' => true, # có len chân thì hậu trùm đáy
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
       'door_gap_between' => 3,       # khe giữa 2 cánh (tổng, mm)
@@ -54,6 +55,7 @@ module CabinetAgent
         'Nắp/đáy có 2 kiểu: hông bao nắp/đáy (mặc định) hoặc nắp/đáy phủ lên hông',
         'Mặc định chừa len chân 100mm; nắp/đáy mặc định không lùi so với mép trước',
         'Đáy phủ hông thì hạ sát sàn, không len chân',
+        'Có len chân thì hậu trùm đáy: đáy dừng ở mặt trước hậu, hậu kéo xuống bằng mặt dưới đáy',
         'Hông bao đáy: len chân trước lùi bằng mép đáy, len chân sau sát hậu; tủ phủ bì >= 600 thêm 1 len chân giữa vuông góc, mỗi 300 thêm 1, chia đều',
         'Mã tủ là tên anh nêu khi ra lệnh, ví dụ Bếp Dưới thì ván là Bếp Dưới-Hông trái'
       ],
