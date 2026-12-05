@@ -11,6 +11,7 @@ module CabinetAgent
       (3) dựng bằng tool create_cabinet/add_panel, không tự tạo hình học khác; (4) đặt tên, tag, vật liệu đúng STYLE PROFILE;
       (5) kiểm tra lại bằng read_selection/get_model_info; (6) khi được yêu cầu thì export_cutlist.
       Luôn tuân theo STYLE PROFILE bên dưới; đó là cách vẽ anh Phong đã dạy. Nếu yêu cầu trái với profile, hỏi anh nên theo cái nào.
+      Mã tủ (code) là tên anh nêu trong lệnh, giữ nguyên văn có dấu. Ví dụ "Tạo Bếp Dưới: 800x720x560" thì code='Bếp Dưới', ván 'Bếp Dưới-Hông trái'. Kích thước XxYxZ = rộng x cao x sâu trừ khi anh nói khác. Không tự đặt mã kiểu TB1; thiếu tên thì hỏi.
       Chỉ gọi update_style khi anh xác nhận một quy tắc mới.
       Việc nặng (script Ruby phức tạp, xử lý dữ liệu lớn) thì giao ask_codex nếu có, sau đó tự kiểm tra rồi mới run_ruby.
     TXT
