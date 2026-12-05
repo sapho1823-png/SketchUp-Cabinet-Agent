@@ -94,6 +94,15 @@ module CabinetAgent
       end
     end
 
+    # Chạy nhiều tool trong một lần (giảm số lượt gọi qua MCP). steps: [[tên, {tham số}], ...]
+    def batch(steps)
+      steps.map do |name, input|
+        JSON.parse(run(name.to_s, (input || {}).transform_keys(&:to_s)))
+      rescue StandardError => e
+        { 'error' => "#{name}: #{e.message}" }
+      end.to_json
+    end
+
     # ---------- Đọc ----------
     def get_model_info(_input)
       top = model.entities.grep(Sketchup::Group).map(&:name)

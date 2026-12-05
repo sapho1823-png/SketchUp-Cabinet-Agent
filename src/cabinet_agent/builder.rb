@@ -112,7 +112,9 @@ module CabinetAgent
       end
 
       outer.transform!(Geom::Transformation.translation([mm(ox), mm(oy), mm(oz)]))
-      { 'group' => outer.name, 'persistent_id' => outer.persistent_id, 'parts' => parts.map(&:name) }
+      # Trả luôn kích thước từng ván (mm, [dày, rộng, dài]) để khỏi phải đọc lại
+      { 'group' => outer.name, 'persistent_id' => outer.persistent_id,
+        'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end
 
     # Kích thước bao (mm) đã sắp xếp: [dày, rộng, dài]. Dùng bounds trong hệ cha (đủ cho ván đặt thẳng trục).

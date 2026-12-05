@@ -42,18 +42,43 @@ module CabinetAgent
       repo ? File.dirname(repo) : Config.data_dir
     end
 
+    BUILTIN_OFF = %w[Bash Edit Write MultiEdit Read Glob Grep WebFetch WebSearch NotebookEdit Task Agent TodoWrite].join(',').freeze
+
+    # Hướng dẫn gọn (thay cho cả CLAUDE.md) để giảm token mỗi lượt
     def system_hint
-      md = Updater.repo_dir && File.join(Updater.repo_dir, 'CLAUDE.md')
-      base = 'Lệnh này gửi từ khung chat Cabinet Agent bên trong SketchUp. Plugin đã nạp sẵn, model đang mở là model anh Phong đang làm. Trả lời rất ngắn bằng tiếng Việt.'
-      base = "#{base}\n#{Config.mode_hint}"
-      md && File.exist?(md) ? "#{base}\n\n#{File.read(md, encoding: 'UTF-8')}" : base
+      <<~TXT
+        Bạn là Cabinet Agent, nhận lệnh từ khung chat bên trong SketchUp của anh Phong. Trả lời tiếng Việt, cực ngắn. Đơn vị mm.
+        Plugin đã nạp sẵn, model đang mở là model anh đang làm. KHÔNG gọi sketchup_status, không kiểm tra plugin, không đọc file.
+        Gọi thẳng mcp__kp-sketchup__sketchup_eval, gộp mọi việc của một lệnh vào MỘT lần eval:
+          CabinetAgent::Tools.batch([['create_cabinet', {'code'=>'TB1','width'=>800,'height'=>720,'depth'=>560,'shelves'=>1,'doors'=>2,'x'=>0}], ...])
+        Tool: create_cabinet(code,width,height,depth,x,y,z,shelves,doors,thickness,back_thickness) — kết quả đã có kích thước từng ván, không cần đọc lại;
+        add_panel(name,x,y,z,dx,dy,dz,parent,part,tag,material); rename_group/set_tag/set_material(target,...); read_selection; get_model_info;
+        update_style(path,value_json | rule); export_cutlist(scope). Trục: X rộng, Y sâu (mặt trước y=0), Z cao, gốc góc trái-trước-dưới.
+        Tủ mới đặt cạnh tủ cũ: dùng get_model_info trong cùng batch nếu cần biết vị trí.
+        #{Config.mode_hint}
+        STYLE PROFILE: #{JSON.generate(StyleProfile.load)}
+      TXT
+    end
+
+    # Chọn model theo lệnh: chế độ Làm việc dùng Haiku cho lệnh thường, Sonnet cho việc lớn
+    def model_for(text)
+      pick = Router.name_of(Router.pick(text)[:id])
+      return pick if Config['model_lock'].to_s != 'auto'
+      if Config.train?
+        pick == 'haiku' ? 'sonnet' : pick
+      else
+        pick == 'opus' ? 'sonnet' : 'haiku'
+      end
     end
 
     # ui: UIPanel (reply/status/notify). Block gọi khi xong.
     def ask(text, ui, &done)
       return ui.notify('Claude Code đang làm lệnh trước, chờ chút...') if busy?
+      model = model_for(text)
       args = [command, '-p', '--output-format', 'stream-json', '--verbose',
+              '--model', model,
               '--allowedTools', Config['claude_allowed_tools'].to_s,
+              '--disallowedTools', BUILTIN_OFF,
               '--append-system-prompt', system_hint]
       args += ['--resume', @session_id] if @session_id
       stdin, stdout, stderr, thr = Open3.popen3(*args, chdir: workdir)
@@ -63,7 +88,7 @@ module CabinetAgent
       Thread.new { stdout.each_line { |l| job[:lines] << l } }
       Thread.new { stderr.each_line { |l| job[:err] << l } }
       @job = job
-      ui.status('Claude Code đang làm...')
+      ui.status("Claude Code (#{model}) đang làm...")
       @timer ||= UI.start_timer(0.3, true) { pump }
     rescue StandardError => e
       @job = nil
@@ -103,7 +128,7 @@ module CabinetAgent
         end
       when 'result'
         @session_id = msg['session_id'] if msg['session_id']
-        ui.usage('claude-code', msg['usage']) if msg['usage']
+        ui.usage("claude-code #{msg['total_cost_usd'] ? format('~$%.3f', msg['total_cost_usd']) : ''}", msg['usage']) if msg['usage']
         ui.notify(msg['result'].to_s) if msg['is_error']
       end
     end
