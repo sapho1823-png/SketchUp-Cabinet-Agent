@@ -48,7 +48,7 @@ module CabinetAgent
           'plinth' => 'Len chân', 'plinth_front' => 'Len chân trước', 'plinth_back' => 'Len chân sau',
           'plinth_mid' => 'Len chân giữa', 'plinth_outer' => 'Len chân ngoài',
           'top_rail_front' => 'Len nóc trước', 'top_rail_back' => 'Len nóc sau', 'top_rail_mid' => 'Len nóc giữa',
-          'top_rail_outer' => 'Len nóc ngoài', 'shelf_rail' => 'Nẹp đợt', 'divider_double' => 'Vách kép', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
+          'top_rail_outer' => 'Len nóc ngoài', 'shelf_rail' => 'Nẹp đợt', 'divider_double' => 'Vách kép', 'tier' => 'Tầng', 'tier_double' => 'Tầng kép', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
           'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
           'cover' => 'Tấm ốp'
         }

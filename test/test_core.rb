@@ -270,3 +270,34 @@ class TestDivider < Minitest::Test
     assert_equal [[17.0, 417.0], [451.0, 1183.0]], l[:bays]
   end
 end
+
+class TestTier < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_even
+    l = B.tier_layout(117, 1983, 17, count: 1, door_lo: 100, door_hi: 2000)
+    assert_equal [1041.5], l[:tiers]
+    assert_equal [[117.0, 1041.5], [1058.5, 1983.0]], l[:cells]
+    assert_equal [[100.0, 1050.0], [1050.0, 2000.0]], l[:door_rows]
+  end
+
+  def test_gaps
+    l = B.tier_layout(117, 1983, 17, gaps: [800])
+    assert_equal [917.0], l[:tiers]
+    assert_equal [[117.0, 917.0], [934.0, 1983.0]], l[:cells]
+  end
+
+  def test_none
+    l = B.tier_layout(117, 1983, 17, door_lo: 100, door_hi: 2000)
+    assert_equal [[100.0, 2000.0]], l[:door_rows]
+    assert_equal [[117.0, 1983.0]], l[:cells]
+  end
+end
+
+class TestTierDouble < Minitest::Test
+  def test_double
+    l = CabinetAgent::Builder.tier_layout(117, 1983, 17, gaps: [800], double: true, door_lo: 100, door_hi: 2000)
+    assert_equal [917.0], l[:tiers]
+    assert_equal [[117.0, 917.0], [951.0, 1983.0]], l[:cells]
+    assert_equal [[100.0, 934.0], [934.0, 2000.0]], l[:door_rows]
+  end
+end
