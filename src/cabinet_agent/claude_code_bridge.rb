@@ -1,5 +1,5 @@
 require 'json'
-require 'open3'
+require 'fileutils'
 
 module CabinetAgent
   # Chế độ Claude Code: chuyển lệnh trong khung chat sang Claude Code CLI trên máy (`claude -p`),
@@ -49,6 +49,8 @@ module CabinetAgent
       <<~TXT
         Bạn là Cabinet Agent, nhận lệnh từ khung chat bên trong SketchUp của anh Phong. Trả lời tiếng Việt, cực ngắn. Đơn vị mm.
         Mã tủ (code) là tên anh nêu trong lệnh, giữ nguyên văn có dấu. Ví dụ "Tạo Bếp Dưới: 800x720x560" thì code='Bếp Dưới', ván 'Bếp Dưới-Hông trái'. Kích thước XxYxZ = rộng x cao x sâu trừ khi anh nói khác. Không tự đặt mã kiểu TB1; thiếu tên thì hỏi.
+        Anh có thể hỏi đáp bình thường (kỹ thuật tủ, cách dùng plugin, model đang có gì): trả lời thẳng, đủ ý, không vẽ khi anh chỉ hỏi. Chưa rõ thì hỏi lại MỘT câu kèm phương án mặc định để anh chỉ cần trả lời "ok".
+        Có ảnh minh họa (ảnh mẫu, vẽ tay, chụp màn hình): tóm tắt 1-2 dòng điều đọc được (số tủ, kích thước, đợt, cánh, vị trí) rồi vẽ theo ảnh. Số ghi trên ảnh là chuẩn; thiếu kích thước quan trọng thì hỏi, ước lượng thì nói rõ.
         Plugin đã nạp sẵn, model đang mở là model anh đang làm. KHÔNG gọi sketchup_status, không kiểm tra plugin, không đọc file.
         Gọi thẳng mcp__kp-sketchup__sketchup_eval, gộp mọi việc của một lệnh vào MỘT lần eval:
           CabinetAgent::Tools.batch([['create_cabinet', {'code'=>'TB1','width'=>800,'height'=>720,'depth'=>560,'shelves'=>1,'doors'=>2}], ...])
@@ -67,58 +69,127 @@ module CabinetAgent
     end
 
     # Chọn model theo lệnh: chế độ Làm việc dùng Haiku cho lệnh thường, Sonnet cho việc lớn
-    def model_for(text)
-      pick = Router.name_of(Router.pick(text)[:id])
+    def model_for(text, images: 0)
+      pick = Router.name_of(Router.pick(text, images: images)[:id])
       return pick if Config['model_lock'].to_s != 'auto'
-      if Config.train?
-        pick == 'haiku' ? 'sonnet' : pick
+      return (pick == 'haiku' ? 'sonnet' : pick) if Config.train? || images.to_i.positive? # đọc ảnh để vẽ cần Sonnet
+      pick == 'opus' ? 'sonnet' : 'haiku'
+    end
+
+    # Một dòng stream-json gửi qua stdin: chữ + ảnh (base64) trong cùng một tin
+    def input_line(text, images)
+      content = Agent.user_content(text, images)
+      content = [{ type: 'text', text: content }] if content.is_a?(String)
+      JSON.generate(type: 'user', message: { role: 'user', content: content }) + "\n"
+    end
+
+    # SketchUp trên Windows không đọc được stdout của tiến trình con qua pipe (Open3 luôn trả rỗng),
+    # nên chạy Claude Code ẩn qua cmd.exe, đưa vào/lấy ra bằng file trong %APPDATA%\CabinetAgent\cc_job.
+    def job_dir
+      dir = File.join(Config.data_dir, 'cc_job')
+      FileUtils.mkdir_p(dir)
+      dir
+    end
+
+    def win(path)
+      path.tr('/', '\\')
+    end
+
+    # Chạy dòng lệnh cmd ẩn cửa sổ, không chờ
+    def run_hidden(cmdline, cwd)
+      if Sketchup.platform == :platform_win
+        require 'win32ole'
+        WIN32OLE.codepage = WIN32OLE::CP_UTF8
+        sh = WIN32OLE.new('WScript.Shell')
+        sh.CurrentDirectory = win(cwd)
+        sh.Run(%(cmd.exe /s /c "#{cmdline}"), 0, false)
       else
-        pick == 'opus' ? 'sonnet' : 'haiku'
+        Process.detach(Process.spawn('/bin/sh', '-c', cmdline, chdir: cwd))
       end
     end
 
     # ui: UIPanel (reply/status/notify). Block gọi khi xong.
-    def ask(text, ui, &done)
+    def ask(text, ui, images: [], &done)
       return ui.notify('Claude Code đang làm lệnh trước, chờ chút...') if busy?
-      model = model_for(text)
-      args = [command, '-p', '--output-format', 'stream-json', '--verbose',
+      images ||= []
+      model = model_for(text, images: images.size)
+      id = "#{Time.now.strftime('%H%M%S')}#{rand(1000)}"
+      dir = job_dir
+      Dir.children(dir).each { |n| File.delete(File.join(dir, n)) rescue nil } # dọn lệnh cũ
+      f = %w[in prompt out err done].to_h { |k| [k.to_sym, File.join(dir, "#{id}.#{k}")] }
+      File.binwrite(f[:in], input_line(text, images))
+      File.write(f[:prompt], system_hint, encoding: 'UTF-8')
+      args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
               '--model', model,
               '--allowedTools', Config['claude_allowed_tools'].to_s,
               '--disallowedTools', BUILTIN_OFF,
-              '--append-system-prompt', system_hint]
+              '--append-system-prompt-file', win(f[:prompt])]
       args += ['--resume', @session_id] if @session_id
-      stdin, stdout, stderr, thr = Open3.popen3(*args, chdir: workdir)
-      stdin.write(text)
-      stdin.close
-      job = { lines: Queue.new, err: +'', thr: thr, at: Time.now, ui: ui, done: done }
-      Thread.new { stdout.each_line { |l| job[:lines] << l } }
-      Thread.new { stderr.each_line { |l| job[:err] << l } }
-      @job = job
+      q = ->(x) { %("#{x}") }
+      cmdline = "#{q.(win(command))} #{args.map(&q).join(' ')} < #{q.(win(f[:in]))} > #{q.(win(f[:out]))} 2> #{q.(win(f[:err]))}" \
+                " & echo done> #{q.(win(f[:done]))}"
+      run_hidden(cmdline, workdir)
+      @job = { files: f, pos: 0, buf: +'', at: Time.now, ui: ui, done: done, id: id, got_result: false }
       ui.status("Claude Code (#{model}) đang làm...")
-      @timer ||= UI.start_timer(0.3, true) { pump }
+      @timer ||= UI.start_timer(0.4, true) { pump }
     rescue StandardError => e
       @job = nil
       ui.notify("Không chạy được Claude Code (#{command}): #{e.message}. Cài: npm i -g @anthropic-ai/claude-code, rồi chạy `claude` để đăng nhập.")
       done&.call
     end
 
+    # Đọc phần mới của file kết quả, xử lý từng dòng JSON đã đủ
+    def read_new(job)
+      out = job[:files][:out]
+      return unless File.exist?(out)
+      size = File.size(out)
+      return if size <= job[:pos]
+      chunk = File.open(out, 'rb') { |io| io.seek(job[:pos]); io.read(size - job[:pos]) }
+      job[:pos] = size
+      job[:buf] << chunk
+      while (i = job[:buf].index("\n"))
+        line = job[:buf].slice!(0..i).force_encoding('UTF-8').strip
+        next if line.empty?
+        msg = JSON.parse(line) rescue next
+        job[:got_result] = true if msg['type'] == 'result'
+        handle(msg, job[:ui]) rescue nil
+      end
+    end
+
     def pump
       job = @job
       return stop_timer unless job
-      until job[:lines].empty?
-        line = job[:lines].pop(true) rescue break
-        handle(JSON.parse(line), job[:ui]) rescue nil
-      end
-      finished = !job[:thr].alive? && job[:lines].empty?
+      finished = File.exist?(job[:files][:done])
+      read_new(job)
       timed_out = Time.now - job[:at] > TIMEOUT
       return unless finished || timed_out
-      Process.kill('KILL', job[:thr].pid) rescue nil if timed_out
-      job[:ui].notify('Claude Code quá thời gian chờ.') if timed_out
-      if !timed_out && !job[:thr].value.success? && !job[:err].strip.empty?
-        job[:ui].notify("Claude Code lỗi: #{job[:err].strip[0, 500]}")
+      if timed_out && !finished
+        kill(job[:id])
+        job[:ui].notify('Claude Code quá thời gian chờ.')
+      elsif !job[:got_result]
+        err = File.exist?(job[:files][:err]) ? File.binread(job[:files][:err]).force_encoding('UTF-8').scrub.strip : ''
+        job[:ui].notify(err.empty? ? 'Claude Code không trả lời (kiểm tra đã đăng nhập: chạy `claude` trong terminal).' : "Claude Code lỗi: #{err[0, 500]}")
       end
       @job = nil
       job[:ui].status('Sẵn sàng')
+      job[:done]&.call
+    end
+
+    # Dừng tiến trình Claude Code của lệnh đang chạy (tìm theo mã lệnh trong dòng lệnh)
+    def kill(id)
+      return unless Sketchup.platform == :platform_win
+      ps = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*#{id}.in*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+      run_hidden(%(powershell -NoProfile -Command "#{ps}"), Config.data_dir)
+    rescue StandardError
+      nil
+    end
+
+    def cancel
+      return unless @job
+      kill(@job[:id])
+      job = @job
+      @job = nil
+      job[:ui].status('Đã dừng')
       job[:done]&.call
     end
 

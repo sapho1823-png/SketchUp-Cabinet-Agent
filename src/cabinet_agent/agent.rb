@@ -13,6 +13,8 @@ module CabinetAgent
       Luôn tuân theo STYLE PROFILE bên dưới; đó là cách vẽ anh Phong đã dạy. Nếu yêu cầu trái với profile, hỏi anh nên theo cái nào.
       Mã tủ (code) là tên anh nêu trong lệnh, giữ nguyên văn có dấu. Ví dụ "Tạo Bếp Dưới: 800x720x560" thì code='Bếp Dưới', ván 'Bếp Dưới-Hông trái'. Kích thước XxYxZ = rộng x cao x sâu trừ khi anh nói khác. Không tự đặt mã kiểu TB1; thiếu tên thì hỏi.
       Chỉ gọi update_style khi anh xác nhận một quy tắc mới.
+      Anh có thể hỏi đáp bình thường (kỹ thuật tủ, cách dùng plugin, model đang có gì): trả lời thẳng, đủ ý, không vẽ khi anh chỉ hỏi. Chưa rõ thì hỏi lại MỘT câu, kèm phương án mặc định để anh chỉ cần trả lời "ok".
+      Khi có ảnh minh họa (ảnh mẫu, bản vẽ tay, ảnh chụp màn hình): tóm tắt 1-2 dòng những gì đọc được (số tủ, kích thước, đợt, cánh, vị trí), rồi vẽ theo ảnh. Kích thước ghi trên ảnh là chuẩn; thiếu kích thước quan trọng thì hỏi, ước lượng thì nói rõ là ước lượng.
       Việc nặng (script Ruby phức tạp, xử lý dữ liệu lớn) thì giao ask_codex nếu có, sau đó tự kiểm tra rồi mới run_ruby.
     TXT
 
@@ -33,17 +35,28 @@ module CabinetAgent
       ClaudeCodeBridge.reset
     end
 
-    def ask(text)
+    # images: [{ 'media_type' => 'image/jpeg', 'data' => base64 }] — ảnh minh họa anh gửi kèm
+    def ask(text, images = [])
       return @ui.notify('Agent đang làm, chờ chút...') if @busy
       @busy = true
       if Config['engine'] == 'claude_code'
-        return ClaudeCodeBridge.ask(text, @ui) { @busy = false }
+        return ClaudeCodeBridge.ask(text, @ui, images: images) { @busy = false }
       end
       @failures = 0
       @steps = 0
-      @route = Router.pick(text)
-      @messages << { role: 'user', content: text }
+      @route = Router.pick(text, images: images.size)
+      @messages << { role: 'user', content: Agent.user_content(text, images) }
       call_model
+    end
+
+    # Ảnh đặt trước chữ để model nhìn ảnh rồi mới đọc yêu cầu
+    def self.user_content(text, images)
+      return text if images.nil? || images.empty?
+      blocks = images.map do |img|
+        { type: 'image', source: { type: 'base64', media_type: img['media_type'], data: img['data'] } }
+      end
+      blocks << { type: 'text', text: text.to_s.strip.empty? ? 'Xem ảnh minh họa này.' : text }
+      blocks
     end
 
     private

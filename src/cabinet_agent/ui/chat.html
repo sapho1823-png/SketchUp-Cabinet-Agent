@@ -27,6 +27,20 @@
   button.s { background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
   label { display:block; margin:8px 0 3px; color:var(--muted); }
   input, select { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  .agent code { background:#f1ece4; padding:0 3px; border-radius:3px; font-family:Consolas,monospace; font-size:12px; }
+  .agent pre { background:#f1ece4; padding:6px; border-radius:4px; overflow:auto; white-space:pre; margin:4px 0; }
+  .agent ul { margin:2px 0; padding-left:18px; }
+  .m.agent { white-space:normal; }
+  .imgs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
+  .imgs img { height:64px; max-width:120px; object-fit:cover; border-radius:4px; cursor:zoom-in; border:1px solid var(--line); }
+  #att { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  #att:empty { display:none; }
+  #att .t { position:relative; }
+  #att img { height:56px; max-width:100px; object-fit:cover; border-radius:4px; border:1px solid var(--line); display:block; }
+  #att .x { position:absolute; top:-6px; right:-6px; width:18px; height:18px; border-radius:9px; border:0; background:var(--acc); color:#fff; font-size:11px; line-height:18px; padding:0; cursor:pointer; }
+  #chat.drag { outline:2px dashed var(--acc); outline-offset:-4px; }
+  #zoom { display:none; position:fixed; inset:0; background:rgba(0,0,0,.8); align-items:center; justify-content:center; z-index:9; cursor:zoom-out; }
+  #zoom img { max-width:96%; max-height:96%; }
 </style>
 </head>
 <body>
@@ -43,13 +57,19 @@
   </div>
   <div id="log"></div>
   <div id="bar"><span id="status">Sẵn sàng</span><span id="usage"></span></div>
+  <div id="att"></div>
   <div id="in">
-    <textarea id="q" rows="3" placeholder="Ví dụ: vẽ tủ bếp dưới TB1 rộng 800 cao 720 sâu 560, 1 đợt, 2 cánh"></textarea>
+    <textarea id="q" rows="3" placeholder="Hỏi hoặc ra lệnh, ví dụ: Tạo Bếp Dưới 800x720x560, 1 đợt, 2 cánh. Dán (Ctrl+V) hoặc kéo thả ảnh minh họa vào đây."></textarea>
   </div>
   <div style="display:flex;gap:6px;margin-top:6px">
-    <button class="p" id="send">Gửi (Ctrl+Enter)</button>
+    <button class="p" id="send" title="Enter để gửi, Shift+Enter xuống dòng">Gửi</button>
+    <button class="s" id="pick" title="Đính kèm ảnh minh họa">📎 Ảnh</button>
+    <button class="s" id="snap" title="Chụp khung nhìn SketchUp hiện tại gửi kèm">📷 Chụp SketchUp</button>
+    <button class="s" id="stop" title="Dừng lệnh đang chạy" style="margin-left:auto">■ Dừng</button>
     <button class="s" id="new">Cuộc mới</button>
+    <input type="file" id="file" accept="image/*" multiple style="display:none">
   </div>
+  <div id="zoom"><img></div>
 </section>
 
 <section id="style">
@@ -100,10 +120,71 @@
     b.classList.add('on'); $(b.dataset.t).classList.add('on');
   });
 
-  function addMsg(role, text) {
+  const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // Markdown rút gọn cho câu trả lời của agent: khối code, `code`, **đậm**, danh sách
+  function md(text) {
+    const parts = String(text).split(/```[a-z]*\n?/);
+    return parts.map((p, i) => {
+      if (i % 2) return '<pre>' + esc(p.replace(/\n$/, '')) + '</pre>';
+      let h = esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+      h = h.replace(/(^|\n)((?:[ \t]*[-•*] .*(?:\n|$))+)/g, (_, pre, list) =>
+        pre + '<ul>' + list.trim().split('\n').map(l => '<li>' + l.replace(/^[ \t]*[-•*] /, '') + '</li>').join('') + '</ul>');
+      return h.replace(/\n/g, '<br>');
+    }).join('');
+  }
+  function addMsg(role, text, images) {
     const d = document.createElement('div');
-    d.className = 'm ' + role; d.textContent = text;
+    d.className = 'm ' + role;
+    if (images && images.length) {
+      const g = document.createElement('div'); g.className = 'imgs';
+      images.forEach(src => { const im = new Image(); im.src = src; im.onclick = () => zoom(src); g.appendChild(im); });
+      d.appendChild(g);
+    }
+    const t = document.createElement('div');
+    if (role === 'agent') t.innerHTML = md(text); else t.textContent = text || '';
+    d.appendChild(t);
     $('log').appendChild(d); $('log').scrollTop = 1e9;
+  }
+  function zoom(src) { $('zoom').querySelector('img').src = src; $('zoom').style.display = 'flex'; }
+  $('zoom').onclick = () => $('zoom').style.display = 'none';
+
+  // Ảnh đính kèm: thu nhỏ cạnh dài tối đa 1568px (giới hạn đọc ảnh của Claude), lưu JPEG để gửi nhẹ
+  let attachments = [];
+  function shrink(src) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1568 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  async function addAttachment(src, name) {
+    if (attachments.length >= 6) { addMsg('note', 'Tối đa 6 ảnh mỗi tin.'); return; }
+    const url = await shrink(src);
+    if (!url) { addMsg('note', 'Không đọc được ảnh ' + (name || '')); return; }
+    attachments.push(url); renderAtt(); $('q').focus();
+  }
+  function renderAtt() {
+    $('att').innerHTML = '';
+    attachments.forEach((u, i) => {
+      const w = document.createElement('div'); w.className = 't';
+      const im = new Image(); im.src = u; im.onclick = () => zoom(u);
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Bỏ ảnh';
+      x.onclick = () => { attachments.splice(i, 1); renderAtt(); };
+      w.append(im, x); $('att').appendChild(w);
+    });
+  }
+  function addFiles(files) {
+    [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
+      const r = new FileReader(); r.onload = () => addAttachment(r.result, f.name); r.readAsDataURL(f);
+    });
   }
   function setStatus(t) { $('status').textContent = t; }
   function setUsage(model, t) {
@@ -138,12 +219,32 @@
   }
 
   function send() {
-    const t = $('q').value.trim(); if (!t) return;
-    $('q').value = ''; call('ask', t);
+    const t = $('q').value.trim(); if (!t && !attachments.length) return;
+    const imgs = attachments; attachments = []; renderAtt();
+    $('q').value = '';
+    addMsg('user', t, imgs);
+    call('ask', JSON.stringify({
+      text: t,
+      images: imgs.map(u => ({ media_type: u.slice(5, u.indexOf(';')), data: u.slice(u.indexOf(',') + 1) }))
+    }));
   }
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => call('set_mode', b.dataset.m));
   $('send').onclick = send;
-  $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) send(); });
+  $('q').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  $('q').addEventListener('paste', e => {
+    const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  });
+  $('pick').onclick = () => $('file').click();
+  $('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+  $('snap').onclick = () => call('snapshot');
+  $('stop').onclick = () => call('cancel');
+  const chat = $('chat');
+  chat.addEventListener('dragover', e => { e.preventDefault(); chat.classList.add('drag'); });
+  chat.addEventListener('dragleave', e => { if (e.target === chat) chat.classList.remove('drag'); });
+  chat.addEventListener('drop', e => { e.preventDefault(); chat.classList.remove('drag'); addFiles(e.dataTransfer.files); });
   $('new').onclick = () => { $('log').innerHTML = ''; call('reset'); };
   $('scan').onclick = () => call('scan_folder');
   $('checkUpdate').onclick = () => call('check_update');

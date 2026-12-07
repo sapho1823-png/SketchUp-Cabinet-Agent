@@ -13,10 +13,12 @@ module CabinetAgent
     module_function
 
     # failures: số lần tool lỗi liên tiếp trong lượt hiện tại
-    def pick(text, failures: 0)
+    # images: số ảnh kèm theo; đọc ảnh để vẽ theo cần ít nhất Sonnet
+    def pick(text, failures: 0, images: 0)
       lock = Config['model_lock'].to_s
       return MODELS[lock] if MODELS.key?(lock)
       return MODELS['opus'] if failures >= 2
+      return MODELS['sonnet'] if images.to_i.positive? && text !~ HEAVY
       return MODELS['opus'] if text =~ HEAVY
       return MODELS['haiku'] if text =~ LIGHT && text.length < 160
       MODELS['sonnet']

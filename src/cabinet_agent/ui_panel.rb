@@ -31,10 +31,14 @@ module CabinetAgent
     def register_callbacks
       d = @dialog
       d.add_action_callback('ready') { |_c| push_state }
-      d.add_action_callback('ask') do |_c, text|
-        reply_user(text)
-        agent.ask(text.to_s)
+      # payload: chuỗi thường (bản cũ) hoặc JSON {text, images:[{media_type, data}]} từ khung chat mới
+      d.add_action_callback('ask') do |_c, payload|
+        text, images = parse_ask(payload)
+        reply_user(text) unless payload.to_s.start_with?('{') # khung chat mới tự hiện tin của anh kèm ảnh
+        agent.ask(text, images)
       end
+      d.add_action_callback('snapshot') { |_c| snapshot }
+      d.add_action_callback('cancel') { |_c| ClaudeCodeBridge.cancel }
       d.add_action_callback('reset') { |_c| agent.reset; notify('Đã bắt đầu cuộc trò chuyện mới.') }
       d.add_action_callback('save_settings') do |_c, json|
         data = JSON.parse(json)
@@ -68,6 +72,34 @@ module CabinetAgent
         Learner.resolve_conflict(idx, accept)
         push_state
       end
+    end
+
+    IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
+    MAX_IMAGES = 6
+
+    def parse_ask(payload)
+      s = payload.to_s
+      return [s, []] unless s.start_with?('{')
+      data = JSON.parse(s)
+      images = Array(data['images']).select { |i| IMAGE_TYPES.include?(i['media_type']) && !i['data'].to_s.empty? }
+      [data['text'].to_s, images.first(MAX_IMAGES)]
+    rescue JSON::ParserError
+      [s, []]
+    end
+
+    # Chụp khung nhìn SketchUp hiện tại, gửi về khung chat thành ảnh đính kèm
+    def snapshot
+      view = Sketchup.active_model.active_view
+      return notify('Cửa sổ SketchUp đang thu nhỏ, mở ra rồi chụp lại.') if view.vpwidth < 50 || view.vpheight < 50
+      w = [view.vpwidth, 1400].min
+      h = (view.vpheight * w.to_f / view.vpwidth).round
+      file = File.join(Config.data_dir, 'snapshot.jpg')
+      ok = view.write_image(filename: file, width: w, height: h, antialias: true, compression: 0.85, transparent: false)
+      return notify('Không chụp được màn hình SketchUp.') unless ok && File.exist?(file)
+      data = [File.binread(file)].pack('m0')
+      js('addAttachment', "data:image/jpeg;base64,#{data}", 'Màn hình SketchUp')
+    rescue StandardError => e
+      notify("Lỗi chụp màn hình: #{e.message}")
     end
 
     def set_mode(mode)
