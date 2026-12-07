@@ -308,10 +308,11 @@ module CabinetAgent
       (rule && rule['thickness']) || StyleProfile.get('back_thickness')
     end
 
-    # Vị trí X để tủ mới đặt sát (hoặc cách cabinet_spacing) tủ do agent vẽ ở xa nhất bên phải
+    # Vị trí X để tủ mới đặt sát (hoặc cách cabinet_spacing) vật thể xa nhất bên phải
     def next_x(spacing)
-      ends = Sketchup.active_model.entities.grep(Sketchup::Group).select do |g|
-        g.get_attribute(ATTR, 'part') == 'cabinet'
+      # Tính mọi group/component cấp ngoài đang hiện (cả đồ anh tự vẽ) để không đè lên
+      ends = Sketchup.active_model.entities.select do |g|
+        (g.is_a?(Sketchup::Group) || g.is_a?(Sketchup::ComponentInstance)) && g.visible? && g.bounds.valid?
       end.map { |g| g.bounds.max.x.to_mm }
       ends.empty? ? 0.0 : ends.max + spacing
     end
