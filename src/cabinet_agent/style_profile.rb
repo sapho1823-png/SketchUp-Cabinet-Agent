@@ -31,6 +31,7 @@ module CabinetAgent
       'shelf_setback' => 0,          # mép trước đợt bằng mặt thùng, lùi khi anh báo
       'shelf_rail_min' => 600,       # đợt dài > 599 thì thêm nẹp đợt
       'shelf_rail_height' => 50,     # nẹp đợt rộng 50, đứng dưới mép trước đợt
+      'divider_setback' => 0,        # vách đứng lọt giữa nắp/đáy, mép trước bằng mặt thùng, đụng hậu
       'side_plinth' => false,        # không len chân hông cho tủ đầu dãy
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
@@ -47,7 +48,7 @@ module CabinetAgent
           'plinth' => 'Len chân', 'plinth_front' => 'Len chân trước', 'plinth_back' => 'Len chân sau',
           'plinth_mid' => 'Len chân giữa', 'plinth_outer' => 'Len chân ngoài',
           'top_rail_front' => 'Len nóc trước', 'top_rail_back' => 'Len nóc sau', 'top_rail_mid' => 'Len nóc giữa',
-          'top_rail_outer' => 'Len nóc ngoài', 'shelf_rail' => 'Nẹp đợt', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
+          'top_rail_outer' => 'Len nóc ngoài', 'shelf_rail' => 'Nẹp đợt', 'divider_double' => 'Vách kép', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
           'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
           'cover' => 'Tấm ốp'
         }

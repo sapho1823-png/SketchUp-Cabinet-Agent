@@ -241,3 +241,32 @@ class TestShelf < Minitest::Test
     assert_equal [[17, 20, 417, 466, 553, 17], [17, 20, 834, 466, 553, 17]], l.map(&:last)
   end
 end
+
+class TestDivider < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_doors_even_dividers_follow
+    l = B.divider_layout(1200, 17, count: 1, doors: 2)
+    assert_equal [[591.5, 17.0, false]], l[:dividers]
+    assert_equal [[0.0, 1200.0, 2]], l[:door_segments]
+  end
+
+  def test_even_clear_when_doors_not_multiple
+    l = B.divider_layout(1200, 17, count: 2, doors: 2)
+    clear = (1166 - 34) / 3.0
+    assert_in_delta clear, l[:bays][0][1] - l[:bays][0][0], 1e-6
+    assert_in_delta clear, l[:bays][2][1] - l[:bays][2][0], 1e-6
+  end
+
+  def test_gaps_doors_follow_bays
+    l = B.divider_layout(1200, 17, gaps: [400], doors: 3)
+    assert_equal [[417.0, 17.0, false]], l[:dividers]
+    assert_equal [[0.0, 425.5, 1], [425.5, 1200.0, 2]], l[:door_segments]
+    assert_equal [[17.0, 417.0], [434.0, 1183.0]], l[:bays]
+  end
+
+  def test_double
+    l = B.divider_layout(1200, 17, gaps: [400], double: true)
+    assert_equal [[417.0, 34.0, true]], l[:dividers]
+    assert_equal [[17.0, 417.0], [451.0, 1183.0]], l[:bays]
+  end
+end

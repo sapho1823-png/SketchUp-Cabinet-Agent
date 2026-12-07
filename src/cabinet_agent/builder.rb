@@ -198,6 +198,50 @@ module CabinetAgent
       list
     end
 
+    # Vách đứng (lọt giữa nắp và đáy). w: phủ bì, t: dày ván.
+    # count: số vách chia đều; gaps: khoảng thông thủy từng khoang từ trái (vách không chia đều);
+    # double: true (mọi vách kép) | [số thứ tự vách kép, từ 1]; doors: tổng số cánh.
+    # Quy tắc: cánh chia đều thì vách theo cánh (tâm vách tại khe 2 cánh khi số cánh chia hết số khoang);
+    # vách không chia đều (gaps) thì cánh theo vách (mỗi khoang chia cánh riêng, mép tại tâm vách).
+    # Trả về { dividers: [[x_trái, dày, kép?]], bays: [[x0, x1]] (lòng khoang), door_segments: [[x0, x1, số cánh]] }
+    def divider_layout(w, t, count: 0, gaps: nil, double: false, doors: 0, doors_per_bay: nil, max_door_w: 600)
+      w, t = w.to_f, t.to_f
+      k = gaps && !gaps.empty? ? gaps.size : count.to_i
+      return { dividers: [], bays: [[t, w - t]], door_segments: [[0.0, w, doors.to_i]] } if k <= 0
+      dbl = ->(i) { double == true || double.to_s == 'true' || (double.is_a?(Array) && double.map(&:to_i).include?(i + 1)) }
+      thick = Array.new(k) { |i| dbl.call(i) ? 2 * t : t }
+      inner = w - 2 * t
+      bays = k + 1
+      centers =
+        if gaps && !gaps.empty?
+          x = t
+          gaps.each_with_index.map { |g, i| x += g.to_f; c = x + thick[i] / 2; x += thick[i]; c }
+        elsif doors.to_i.positive? && (doors.to_i % bays).zero?
+          Array.new(k) { |i| w * (i + 1) / bays } # vách theo cánh
+        else
+          clear = (inner - thick.sum) / bays
+          x = t
+          Array.new(k) { |i| x += clear; c = x + thick[i] / 2; x += thick[i]; c }
+        end
+      divs = centers.each_with_index.map { |c, i| [c - thick[i] / 2, thick[i], dbl.call(i)] }
+      edges = [t] + divs.flat_map { |x, d, _| [x, x + d] } + [w - t]
+      bay_list = edges.each_slice(2).to_a
+      segs =
+        if gaps && !gaps.empty? && doors.to_i != 0
+          bounds = [0.0] + centers + [w]
+          bounds.each_cons(2).each_with_index.map do |(a, b), i|
+            n = if doors_per_bay then Array(doors_per_bay)[i].to_i
+                elsif (doors.to_i % bays).zero? then doors.to_i / bays
+                else ((b - a) / max_door_w).ceil
+                end
+            [a, b, n]
+          end
+        else
+          [[0.0, w, doors.to_i]]
+        end
+      { dividers: divs, bays: bay_list, door_segments: segs }
+    end
+
     # Len chân ngoài chạy suốt dãy tủ: gộp các tủ liền nhau (lệch <= tol) thành dãy.
     # Mỗi tấm <= max_len, mối nối ưu tiên đặt tại hông chung giữa 2 tủ; một tủ dài hơn max_len thì chia đều tủ đó.
     # items: [[x0, x1, tên], ...] -> [[x, dài, [tên tủ]], ...]
@@ -408,17 +452,53 @@ module CabinetAgent
       back.set_attribute(ATTR, 'back_mount', mount)
       parts << back
 
-      shelf_layout(w, t, shelves, plinth + t, h - rail - t, bl[:inner_d],
-                   setback: (opts['shelf_setback'] || p.get('shelf_setback') || 0).to_f,
-                   gaps: opts['shelf_gaps'] && Array(opts['shelf_gaps']).map(&:to_f),
-                   rail_min: (p.get('shelf_rail_min') || 600).to_f,
-                   rail_h: (p.get('shelf_rail_height') || 50).to_f).each do |part, n, (x, y, z, dx, dy, dz)|
-        parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+      # Vách đứng
+      dl = divider_layout(w, t, count: opts['dividers'].to_i, gaps: opts['divider_gaps'] && Array(opts['divider_gaps']).map(&:to_f),
+                          double: opts['divider_double'] || false, doors: doors, doors_per_bay: opts['doors_per_bay'])
+      z_in, z_top = plinth + t, h - rail - t
+      singles = dl[:dividers].count { |_, _, d| !d }
+      doubles = dl[:dividers].count { |_, _, d| d }
+      si = di = 0
+      dl[:dividers].each do |x, dd, dbl|
+        if dbl
+          di += 1
+          tag_n = doubles > 1 ? di.to_s : ''
+          %w[A B].each_with_index do |ab, j|
+            nm = "#{p.part_name(code, 'divider_double')} #{tag_n}#{ab}"
+            parts << panel(e, nm, x + j * t, y0, z_in, t, bl[:inner_d], z_top - z_in, tag: ct, material: cm, part: 'divider')
+          end
+        else
+          si += 1
+          parts << panel(e, p.part_name(code, 'divider', singles > 1 ? si : nil), x, y0, z_in, dd, bl[:inner_d], z_top - z_in, tag: ct, material: cm, part: 'divider')
+        end
       end
 
-      # Cánh phủ từ đáy (trên len chân) tới nắp (dưới len nóc)
-      door_layout(w, h - plinth - rail, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
-        name = p.part_name(code, 'door', doors > 1 ? i + 1 : nil)
+      # Đợt: mặc định theo từng khoang; shelf_through => chạy xuyên vách (khấu âm dương làm sau)
+      sh_opts = { setback: (opts['shelf_setback'] || p.get('shelf_setback') || 0).to_f,
+                  gaps: opts['shelf_gaps'] && Array(opts['shelf_gaps']).map(&:to_f),
+                  rail_min: (p.get('shelf_rail_min') || 600).to_f,
+                  rail_h: (p.get('shelf_rail_height') || 50).to_f }
+      bays = opts['shelf_through'] ? [[t, w - t]] : dl[:bays]
+      per_bay = opts['shelves_per_bay'] ? Array(opts['shelves_per_bay']).map(&:to_i) : Array.new(bays.size, shelves)
+      shelf_list = []
+      bays.each_with_index do |(xa, xb), bi|
+        shelf_layout(xb - xa + 2 * t, t, per_bay[bi].to_i, z_in, z_top, bl[:inner_d], **sh_opts).each do |part, _n, (x, y, z, dx, dy, dz)|
+          shelf_list << [part, [x + xa - t, y, z, dx, dy, dz]]
+        end
+      end
+      n_sh = shelf_list.count { |pt, _| pt == 'shelf' }
+      k = 0
+      shelf_list.each do |part, (x, y, z, dx, dy, dz)|
+        k += 1 if part == 'shelf'
+        parts << panel(e, p.part_name(code, part, n_sh > 1 ? k : nil), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+      end
+
+      # Cánh phủ từ đáy (trên len chân) tới nắp (dưới len nóc); có vách không chia đều thì cánh theo khoang
+      door_rects = dl[:door_segments].flat_map do |a, b, n|
+        door_layout(b - a, h - plinth - rail, n, edge, gap).map { |x, z, dw, dh| [a + x, z, dw, dh] }
+      end
+      door_rects.each_with_index do |(x, z, dw, dh), i|
+        name = p.part_name(code, 'door', door_rects.size > 1 ? i + 1 : nil)
         # Cánh nằm trước thùng, cách thùng `offset`
         parts << panel(e, name, x, y0 - offset - dt, plinth + z, dw, dt, dh, tag: tags['door'], material: mats['door'], part: 'door')
       end
