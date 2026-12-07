@@ -553,7 +553,20 @@ module CabinetAgent
 
       # Cánh phủ từ đáy (trên len chân) tới nắp (dưới len nóc); có vách không chia đều thì cánh theo khoang;
       # có tầng thì mỗi tầng cánh riêng, khe trên/dưới tại tâm tầng.
-      door_rects = dl[:door_segments].flat_map do |a, b, n|
+      segs = dl[:door_segments]
+      # Các khoang có tầng riêng khác nhau thì cánh theo khoang (mép cánh tại tâm vách)
+      if dl[:bays].size > 1 && tl_bays.map { |tl| tl[:door_rows] }.uniq.size > 1 && segs.size == 1
+        nb = dl[:bays].size
+        bounds = [0.0] + dl[:dividers].map { |x, d, _| x + d / 2 } + [w]
+        segs = bounds.each_cons(2).each_with_index.map do |(a, b), i|
+          n = if opts['doors_per_bay'] then Array(opts['doors_per_bay'])[i].to_i
+              elsif (doors % nb).zero? then doors / nb
+              else ((b - a) / 600.0).ceil
+              end
+          [a, b, n]
+        end
+      end
+      door_rects = segs.flat_map do |a, b, n|
         mid = (a + b) / 2
         bi = dl[:bays].index { |xa, xb| mid >= xa - t && mid <= xb + t } || 0
         tl_bays[bi][:door_rows].flat_map do |ra, rb|
