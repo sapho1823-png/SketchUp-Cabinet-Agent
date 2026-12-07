@@ -507,20 +507,28 @@ module CabinetAgent
         tier_layout(z_in, z_top, t, count: cnt, gaps: gp, door_lo: plinth, door_hi: h - rail, double: opts['tier_double'] || false)
       end
       tl_bays = dl[:bays].each_index.map { |bi| tier_for.call(bi) }
-      n_tier = tl_bays.sum { |tl| tl[:kinds].count { |_, d| !d } }
-      n_tdbl = tl_bays.sum { |tl| tl[:kinds].count { |_, d| d } }
-      ti = tdi = 0
+      # Tên: số theo mức tầng từ dưới lên trong khoang; bị vách cắt thì thêm trái/phải (>= 3 khoang: K1, K2...)
+      bays_with = dl[:bays].each_index.select { |bi| tl_bays[bi][:tiers].any? }
+      split = dl[:bays].size > 1 && bays_with.any?
+      side = ->(bi) { dl[:bays].size == 2 ? (bi.zero? ? ' trái' : ' phải') : " K#{bi + 1}" }
       dl[:bays].each_with_index do |(xa, xb), bi|
+        kinds = tl_bays[bi][:kinds]
+        n_single = kinds.count { |_, d| !d }
+        n_double = kinds.count { |_, d| d }
+        si_ = di_ = 0
+        sfx = split ? side.call(bi) : ''
         tl_bays[bi][:tiers].each_with_index do |z, i|
-          if tl_bays[bi][:kinds][i][1]
-            tdi += 1
+          if kinds[i][1]
+            di_ += 1
+            num = split || n_double > 1 ? di_.to_s : ''
             %w[A B].each_with_index do |ab, j|
-              nm = "#{p.part_name(code, 'tier_double')} #{n_tdbl > 1 ? tdi : ''}#{ab}"
+              nm = "#{p.part_name(code, 'tier_double')} #{num}#{ab}#{sfx}"
               parts << panel(e, nm, xa, y0, z + j * t, xb - xa, bl[:inner_d], t, tag: ct, material: cm, part: 'tier')
             end
           else
-            ti += 1
-            parts << panel(e, p.part_name(code, 'tier', n_tier > 1 ? ti : nil), xa, y0, z, xb - xa, bl[:inner_d], t, tag: ct, material: cm, part: 'tier')
+            si_ += 1
+            nm = p.part_name(code, 'tier', split || n_single > 1 ? si_ : nil) + sfx
+            parts << panel(e, nm, xa, y0, z, xb - xa, bl[:inner_d], t, tag: ct, material: cm, part: 'tier')
           end
         end
       end
