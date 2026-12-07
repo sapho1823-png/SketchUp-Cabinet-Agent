@@ -1,106 +1,83 @@
 require 'json'
 require 'open3'
+require 'tmpdir'
 
 module CabinetAgent
-  # Cầu nối tới Codex qua MCP (stdio): chạy `codex mcp-server`, gọi tool "codex".
-  # Codex dùng tài khoản ChatGPT của anh (chạy `codex login` một lần), không tốn token Claude.
+  # Cầu nối tới Codex CLI: mỗi việc chạy `codex exec` (đọc prompt từ stdin), chạy nền, trả kết quả qua timer.
+  # Codex dùng tài khoản ChatGPT của anh (`codex login` một lần), không tốn token Claude.
+  # (codex >= 0.17x đã bỏ lệnh `mcp-server`, nên không dùng MCP stdio nữa.)
   module CodexBridge
-    TIMEOUT = 180 # giây
+    TIMEOUT = 300 # giây
 
-    @thr ||= nil # giữ trạng thái khi nạp lại code
-    @queue ||= Queue.new
-    @callbacks ||= {}
-    @next_id ||= 1
+    @jobs ||= []
     @timer ||= nil
 
     module_function
 
-    def running?
-      @thr&.alive?
-    end
-
-    def start
-      return true if running?
+    # Đường dẫn codex: cấu hình, hoặc tự tìm bản npm trên Windows
+    def command
       cmd = Config['codex_command'].to_s
-      @stdin, @stdout, @stderr, @thr = Open3.popen3(cmd, 'mcp-server')
-      @stdin.sync = true
-      # Luồng đọc: đẩy từng dòng JSON vào queue, luồng chính lấy ra bằng timer
-      Thread.new do
-        while (line = @stdout.gets)
-          @queue << line
-        end
+      cmd = 'codex' if cmd.empty?
+      return cmd if cmd.include?('/') || cmd.include?('\\')
+      if Gem.win_platform?
+        npm = File.join(ENV['APPDATA'].to_s, 'npm', 'codex.cmd')
+        return npm if File.exist?(npm)
       end
-      Thread.new { @stderr.each_line { |_| } } # xả stderr để không bị nghẽn
-      @timer = UI.start_timer(0.2, true) { pump }
-      rpc('initialize', {
-            protocolVersion: '2025-06-18', capabilities: {},
-            clientInfo: { name: 'cabinet-agent', version: CabinetAgent::VERSION }
-          }) { |_r, _e| notify('notifications/initialized') }
-      true
-    rescue StandardError => e
-      @thr = nil
-      raise "Không chạy được Codex (#{cmd} mcp-server): #{e.message}. Cài Node.js, `npm i -g @openai/codex`, rồi `codex login`."
+      cmd
     end
 
-    def stop
-      @stdin&.close
-      UI.stop_timer(@timer) if @timer
-      @thr = nil
+    def running?
+      @jobs.any?
     end
 
     # Gửi một việc cho Codex. Block nhận (text, error)
     def ask(task, &cb)
-      start
-      args = {
-        prompt: "#{task}\n\nTrả lời ngắn gọn bằng tiếng Việt. Nếu viết code Ruby cho SketchUp, chỉ trả code trong một khối ```ruby```.",
-        sandbox: 'read-only',
-        'approval-policy' => 'never',
-        cwd: Config.data_dir
-      }
-      rpc('tools/call', { name: 'codex', arguments: args }) do |res, err|
-        if err
-          cb.call(nil, "Codex lỗi: #{err}. Gợi ý: có thể đã hết quota ChatGPT, hãy tự làm bằng model hiện tại.")
-        else
-          text = (res['content'] || []).select { |c| c['type'] == 'text' }.map { |c| c['text'] }.join("\n")
-          cb.call(text[0, 12_000], nil)
-        end
+      prompt = "#{task}\n\nTrả lời ngắn gọn bằng tiếng Việt. Nếu viết code Ruby cho SketchUp, chỉ trả code trong một khối ```ruby```."
+      out_file = File.join(Dir.tmpdir, "cabinet_codex_#{Time.now.to_i}_#{rand(1_000_000)}.txt")
+      args = [command, 'exec', '--skip-git-repo-check', '--sandbox', 'read-only',
+              '-C', Config.data_dir, '--output-last-message', out_file, '-']
+      job = { cb: cb, at: Time.now, out_file: out_file, done: false, err: nil }
+      job[:thr] = Thread.new do
+        _o, e, st = Open3.capture3(*args, stdin_data: prompt)
+        job[:err] = "codex thoát lỗi #{st.exitstatus}: #{e.to_s.lines.last(3).join.strip}" unless st.success?
+      rescue StandardError => ex
+        job[:err] = "Không chạy được Codex (#{command}): #{ex.message}. Cài `npm i -g @openai/codex` rồi `codex login`."
+      ensure
+        job[:done] = true
       end
+      @jobs << job
+      @timer ||= UI.start_timer(0.5, true) { pump }
     rescue StandardError => e
       cb.call(nil, e.message)
     end
 
-    def rpc(method, params, &cb)
-      id = @next_id
-      @next_id += 1
-      @callbacks[id] = { cb: cb, at: Time.now }
-      write(jsonrpc: '2.0', id: id, method: method, params: params)
-    end
-
-    def notify(method)
-      write(jsonrpc: '2.0', method: method)
-    end
-
-    def write(msg)
-      @stdin.puts(JSON.generate(msg))
-    end
-
     def pump
-      until @queue.empty?
-        line = @queue.pop(true) rescue break
-        msg = JSON.parse(line) rescue next
-        next unless msg['id'] && (entry = @callbacks.delete(msg['id']))
-        if msg['error']
-          entry[:cb]&.call(nil, msg['error']['message'])
-        else
-          entry[:cb]&.call(msg['result'] || {}, nil)
+      @jobs.dup.each do |job|
+        if job[:done]
+          @jobs.delete(job)
+          text = File.exist?(job[:out_file]) ? File.read(job[:out_file], encoding: 'UTF-8') : ''
+          File.delete(job[:out_file]) rescue nil
+          if job[:err] && text.strip.empty?
+            job[:cb]&.call(nil, "#{job[:err]}. Gợi ý: có thể đã hết quota ChatGPT, hãy tự làm bằng model hiện tại.")
+          else
+            job[:cb]&.call(text[0, 12_000], nil)
+          end
+        elsif Time.now - job[:at] > TIMEOUT
+          @jobs.delete(job)
+          job[:thr]&.kill
+          job[:cb]&.call(nil, 'Codex quá thời gian chờ')
         end
       end
-      expired = @callbacks.select { |_, e| Time.now - e[:at] > TIMEOUT }
-      expired.each do |id, entry|
-        @callbacks.delete(id)
-        entry[:cb]&.call(nil, 'Codex quá thời gian chờ')
-      end
-      stop if !running? && @thr
+      return unless @jobs.empty? && @timer
+      UI.stop_timer(@timer)
+      @timer = nil
+    end
+
+    def stop
+      @jobs.each { |j| j[:thr]&.kill }
+      @jobs.clear
+      UI.stop_timer(@timer) if @timer
+      @timer = nil
     end
   end
 end
