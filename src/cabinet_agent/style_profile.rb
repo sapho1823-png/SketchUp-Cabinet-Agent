@@ -81,6 +81,9 @@ module CabinetAgent
       'version' => 1
     }.freeze
 
+    # Nạp lại plugin thì đọc lại profile để gộp các mặc định mới (tên bộ phận mới...)
+    @data = nil
+
     module_function
 
     def file
@@ -125,7 +128,7 @@ module CabinetAgent
 
     # n: số thứ tự khi có nhiều ván cùng loại (nil = chỉ 1 ván)
     def part_name(code, part, n = nil)
-      label = get("naming.parts.#{part}") || part.to_s
+      label = get("naming.parts.#{part}") || DEFAULT.dig('naming', 'parts', part.to_s) || part.to_s
       label = (get('naming.number') || '{part}{n}').to_s.gsub('{part}', label).gsub('{n}', n.to_s) if n
       get('naming.part').to_s.gsub('{code}', code.to_s).gsub('{part}', label)
     end
