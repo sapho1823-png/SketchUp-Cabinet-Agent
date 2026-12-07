@@ -43,6 +43,26 @@ module CabinetAgent
       [[y0 + ny, z0], [y0 + d, z0], [y0 + d, z1], [y0, z1], [y0, z0 + nz], [y0 + ny, z0 + nz]]
     end
 
+    # Biên dạng hông có khấu góc trước-dưới (bottom=[ny,nz]) và/hoặc trước-trên (top=[ny,nz])
+    def side_profile(y0, d, z0, z1, bottom: [0, 0], top: [0, 0])
+      bny, bnz = bottom
+      tny, tnz = top
+      pts = []
+      if bny.positive? && bnz.positive?
+        pts += [[y0 + bny, z0]]
+      else
+        pts << [y0, z0]
+      end
+      pts += [[y0 + d, z0], [y0 + d, z1]]
+      if tny.positive? && tnz.positive?
+        pts += [[y0 + tny, z1], [y0 + tny, z1 - tnz], [y0, z1 - tnz]]
+      else
+        pts << [y0, z1]
+      end
+      pts += [[y0, z0 + bnz], [y0 + bny, z0 + bnz]] if bny.positive? && bnz.positive?
+      pts
+    end
+
     def mark(grp, part: nil)
       grp.set_attribute(ATTR, 'by_agent', true)
       grp.set_attribute(ATTR, 'part', part.to_s) if part
@@ -142,6 +162,18 @@ module CabinetAgent
       list
     end
 
+    # Len nóc: như len chân nhưng ở trên nắp (nắp hạ xuống rail). parts: front/back/mid.
+    # Trả về [[part, n, [x, y, z, dx, dy, dz]], ...]
+    def top_rail_layout(w, h, t, rail, front_y, back_y, parts: ['front'], start_w: 600, step_w: 300, basis: 'overall')
+      return [] unless rail.positive?
+      keep = parts.map(&:to_s)
+      plinth_layout(w, t, rail, front_y, back_y, start_w: start_w, step_w: step_w, basis: basis).filter_map do |part, n, (x, y, _z, dx, dy, dz)|
+        kind = part.sub('plinth_', '')
+        next unless keep.include?(kind)
+        ["top_rail_#{kind}", n, [x, y, h - rail, dx, dy, dz]]
+      end
+    end
+
     # Len chân ngoài chạy suốt dãy tủ: gộp các tủ liền nhau (lệch <= tol) thành dãy.
     # Mỗi tấm <= max_len, mối nối ưu tiên đặt tại hông chung giữa 2 tủ; một tủ dài hơn max_len thì chia đều tủ đó.
     # items: [[x0, x1, tên], ...] -> [[x, dài, [tên tủ]], ...]
@@ -179,25 +211,31 @@ module CabinetAgent
     end
 
     # Dựng len chân ngoài cho các tủ (group). Đặt ở mặt trước tủ (lùi plinth_recess), cao = len chân tủ.
-    def outer_plinth(cabinets)
+    # kind: 'plinth' (len chân ngoài) | 'top_rail' (len nóc ngoài, đặt trên đỉnh tủ)
+    def outer_plinth(cabinets, kind: 'plinth')
+      top = kind == 'top_rail'
+      hkey, fkey = top ? %w[top_rail top_rail_front_y] : %w[plinth plinth_front_y]
+      opart = top ? 'top_rail_outer' : 'plinth_outer'
       p = StyleProfile
       raise ArgumentError, 'Cần ít nhất 1 tủ' if cabinets.empty?
-      heights = cabinets.map { |g| g.get_attribute(ATTR, 'plinth').to_f }
+      heights = cabinets.map { |g| g.get_attribute(ATTR, hkey).to_f }
       plinth = heights.max
-      raise ArgumentError, 'Các tủ không có len chân' unless plinth.positive?
+      raise ArgumentError, (top ? 'Các tủ không có len nóc' : 'Các tủ không có len chân') unless plinth.positive?
       t = (p.get('thickness') || 17).to_f
       max_len = (p.get('outer_plinth_max') || 2400).to_f
       # Nằm ngay trước len chân từng tủ (len tủ lùi thì len ngoài lùi theo)
-      y = cabinets.map { |g| g.transformation.origin.y.to_mm + g.get_attribute(ATTR, 'plinth_front_y').to_f }.min - t
+      y = cabinets.map { |g| g.transformation.origin.y.to_mm + g.get_attribute(ATTR, fkey).to_f }.min - t
       pieces = outer_plinth_pieces(cabinets.map { |g| [g.bounds.min.x.to_mm, g.bounds.max.x.to_mm, g.name] }, max_len)
+      # Len nóc ngoài: mặt trên bằng đỉnh tủ cao nhất
+      z0 = top ? cabinets.map { |g| g.bounds.max.z.to_mm }.max - plinth : 0
       model = Sketchup.active_model
       grp = model.active_entities.add_group
       ordered = cabinets.sort_by { |g| g.bounds.min.x }
-      grp.name = p.part_name(ordered.map(&:name).join('+'), 'plinth_outer')
+      grp.name = p.part_name(ordered.map(&:name).join('+'), opart)
       # Vẽ lại thì thay lớp len ngoài cũ cùng tên hoặc của cùng các tủ
       names = ordered.map(&:name)
       old = model.active_entities.grep(Sketchup::Group).select do |g|
-        next false if g == grp || g.get_attribute(ATTR, 'part') != 'plinth_outer_group'
+        next false if g == grp || g.get_attribute(ATTR, 'part') != "#{opart}_group"
         cabs = g.get_attribute(ATTR, 'cabinets').to_s
         next true if g.name == grp.name || (cabs.split('|') & names).any?
         # Lớp len ngoài vẽ từ bản cũ (chưa có 'cabinets'): xoá nếu nằm chồng dãy tủ
@@ -206,7 +244,7 @@ module CabinetAgent
         end
       end
       model.active_entities.erase_entities(old) unless old.empty?
-      mark(grp, part: 'plinth_outer_group')
+      mark(grp, part: "#{opart}_group")
       grp.set_attribute(ATTR, 'cabinets', names.join('|'))
       tags = p.get('tags') || {}
       mats = p.get('materials') || {}
@@ -217,8 +255,8 @@ module CabinetAgent
       parts = pieces.map do |x, len, ns|
         code = ns.join('+')
         n = counts[code] > 1 ? (seen[code] += 1) : nil
-        panel(grp.entities, p.part_name(code, 'plinth_outer', n), x, y, 0, len, t, plinth,
-              tag: tags['carcass'], material: mats['carcass'], part: 'plinth_outer')
+        panel(grp.entities, p.part_name(code, opart, n), x, y, z0, len, t, plinth,
+              tag: tags['carcass'], material: mats['carcass'], part: opart)
       end
       { 'group' => grp.name, 'pieces' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end
@@ -227,7 +265,7 @@ module CabinetAgent
     # top_joint / bottom_joint: inside (hông bao nắp/đáy) | overlay (nắp/đáy phủ lên hông).
     # plinth: chừa len chân (đáy nâng lên); setback: nắp/đáy lùi so với mép trước.
     # Trả về [[part, [x, y, z, dx, dy, dz]], ...] cho hông, nắp, đáy
-    def carcass_layout(w, h, side_d, t, top_joint, bottom_joint, plinth, setback, bottom_d: side_d)
+    def carcass_layout(w, h, side_d, t, top_joint, bottom_joint, plinth, setback, bottom_d: side_d, top_rail: 0)
       side_z0 = bottom_joint == 'overlay' ? plinth + t : 0
       side_z1 = top_joint == 'overlay' ? h - t : h
       tw = top_joint == 'overlay' ? [0, w] : [t, w - 2 * t]
@@ -236,7 +274,7 @@ module CabinetAgent
         ['left',   [0, 0, side_z0, t, side_d, side_z1 - side_z0]],
         ['right',  [w - t, 0, side_z0, t, side_d, side_z1 - side_z0]],
         ['bottom', [bw[0], setback, plinth, bw[1], bottom_d - setback, t]],
-        ['top',    [tw[0], setback, h - t, tw[1], side_d - setback, t]]
+        ['top',    [tw[0], setback, h - top_rail - t, tw[1], side_d - setback, t]]
       ]
     end
 
@@ -268,6 +306,16 @@ module CabinetAgent
       bottom_joint = (opts['bottom_joint'] || p.get('bottom_joint') || 'inside').to_s
       plinth = (opts['plinth'] || p.get('plinth_height') || 0).to_f
       plinth = 0.0 if bottom_joint == 'overlay' # đáy phủ hông thì hạ sát sàn
+      # Len nóc: chỉ khi anh gọi (top_rail => true hoặc số mm); nắp phủ hông thì không có
+      tr = opts.key?('top_rail') ? opts['top_rail'] : p.get('top_rail')
+      rail = case tr
+             when true, 'true' then (p.get('top_rail_height') || 50).to_f
+             when nil, false, 'false' then 0.0
+             else tr.to_f
+             end
+      rail = 0.0 if top_joint == 'overlay'
+      rail_parts = Array(opts['top_rail_parts'] || p.get('top_rail_parts') || ['front'])
+      rail_recess = (opts['top_rail_recess'] || p.get('top_rail_recess') || 0).to_f
       setback = (opts['setback'] || p.get('top_bottom_setback') || 0).to_f
       dt = (p.get('door_thickness') || t).to_f
       edge = (p.get('door_gap_edge') || 1.5).to_f
@@ -276,13 +324,14 @@ module CabinetAgent
       shelves = opts['shelves'].to_i
       doors = opts['doors'].to_i
       raise ArgumentError, 'width/height/depth phải > 0' unless w > 0 && h > 0 && d > 0
-      raise ArgumentError, "Len chân #{plinth} quá cao" unless h - plinth > 2 * t + 50
+      raise ArgumentError, "Len chân #{plinth} / len nóc #{rail} quá cao" unless h - plinth - rail > 2 * t + 50
       ox = opts['x'].nil? ? next_x((p.get('cabinet_spacing') || 0).to_f) : opts['x'].to_f
       oy, oz = (opts['y'] || 0).to_f, (opts['z'] || 0).to_f
 
       cd = carcass_depth(d, doors, dt, offset, p.get('size_includes_door') != false)
       y0 = cd[:front] # mặt trước thùng
-      bl = back_layout(w, h, cd[:carcass], t, bt, mount,
+      # Hậu dừng ở nắp (không lên len nóc)
+      bl = back_layout(w, h - rail, cd[:carcass], t, bt, mount,
                        (p.get('back_offset') || 10).to_f, (p.get('back_groove_depth') || 7).to_f, plinth,
                        cover_bottom: plinth.positive? && p.get('back_covers_bottom_with_plinth') != false,
                        to_floor: p.get('back_to_floor') != false)
@@ -299,10 +348,13 @@ module CabinetAgent
 
       parts = []
       recess = (opts['plinth_recess'] || p.get('plinth_recess') || 0).to_f
-      carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback, bottom_d: bl[:bottom_d]).each do |part, (x, y, z, dx, dy, dz)|
-        if %w[left right].include?(part) && recess.positive? && plinth.positive? && z.zero?
-          # Len chân lùi vào thì khấu góc trước-dưới của 2 hông
-          prof = notched_side_profile(y0 + y, dy, z, z + dz, setback + recess, plinth)
+      carcass_layout(w, h, bl[:side_d], t, top_joint, bottom_joint, plinth, setback,
+                     bottom_d: bl[:bottom_d], top_rail: rail).each do |part, (x, y, z, dx, dy, dz)|
+        notch_b = recess.positive? && plinth.positive? && z.zero? ? [setback + recess, plinth] : [0, 0]
+        notch_t = rail_recess.positive? && rail.positive? && (z + dz - h).abs < 0.01 ? [setback + rail_recess, rail] : [0, 0]
+        if %w[left right].include?(part) && (notch_b[0].positive? || notch_t[0].positive?)
+          # Len chân / len nóc lùi vào thì khấu góc trước-dưới / trước-trên của 2 hông
+          prof = side_profile(y0 + y, dy, z, z + dz, bottom: notch_b, top: notch_t)
           parts << profile_panel(e, p.part_name(code, part), x, prof, dx, tag: ct, material: cm, part: part)
         else
           parts << panel(e, p.part_name(code, part), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
@@ -318,6 +370,14 @@ module CabinetAgent
                     basis: (p.get('plinth_mid_basis') || 'overall').to_s).each do |part, n, (x, y, z, dx, dy, dz)|
         parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
       end
+      outer.set_attribute(ATTR, 'top_rail', rail)
+      outer.set_attribute(ATTR, 'top_rail_front_y', y0 + setback + rail_recess)
+      top_rail_layout(w, h, t, rail, setback + rail_recess, back_face, parts: rail_parts,
+                      start_w: (p.get('plinth_mid_from') || 600).to_f,
+                      step_w: (p.get('plinth_mid_step') || 300).to_f,
+                      basis: (p.get('plinth_mid_basis') || 'overall').to_s).each do |part, n, (x, y, z, dx, dy, dz)|
+        parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
+      end
       bx, by, bz, bdx, bdy, bdz = bl[:back]
       back = panel(e, p.part_name(code, 'back'), bx, y0 + by, bz, bdx, bdy, bdz, tag: tags['back'], material: mats['back'], part: 'back')
       back.set_attribute(ATTR, 'back_mount', mount)
@@ -325,7 +385,7 @@ module CabinetAgent
 
       if shelves > 0
         z_in = plinth + t
-        inner_h = h - t - z_in
+        inner_h = h - rail - t - z_in
         step = (inner_h - shelves * t) / (shelves + 1)
         shelves.times do |i|
           z = z_in + step * (i + 1) + t * i
@@ -334,8 +394,8 @@ module CabinetAgent
         end
       end
 
-      # Cánh phủ từ đáy (trên len chân) tới đỉnh tủ
-      door_layout(w, h - plinth, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
+      # Cánh phủ từ đáy (trên len chân) tới nắp (dưới len nóc)
+      door_layout(w, h - plinth - rail, doors, edge, gap).each_with_index do |(x, z, dw, dh), i|
         name = p.part_name(code, 'door', doors > 1 ? i + 1 : nil)
         # Cánh nằm trước thùng, cách thùng `offset`
         parts << panel(e, name, x, y0 - offset - dt, plinth + z, dw, dt, dh, tag: tags['door'], material: mats['door'], part: 'door')
@@ -345,7 +405,7 @@ module CabinetAgent
       # Trả luôn kích thước từng ván (mm, [dày, rộng, dài]) để khỏi phải đọc lại
       { 'group' => outer.name, 'persistent_id' => outer.persistent_id, 'x' => ox,
         'overall_mm' => [w, d, h], 'back' => { 'thickness' => bt, 'mount' => mount },
-        'joints' => { 'top' => top_joint, 'bottom' => bottom_joint, 'plinth' => plinth, 'setback' => setback },
+        'joints' => { 'top' => top_joint, 'bottom' => bottom_joint, 'plinth' => plinth, 'top_rail' => rail, 'setback' => setback },
         'parts' => parts.map { |g| [g.name, dims_mm(g)] }.to_h }
     end
 

@@ -190,3 +190,33 @@ class TestNotch < Minitest::Test
     assert_equal 4, B.notched_side_profile(19, 581, 0, 2000, 0, 100).size
   end
 end
+
+class TestTopRail < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_front_only_default
+    l = B.top_rail_layout(1200, 2000, 17, 50, 0, 573)
+    assert_equal [['top_rail_front', nil, [17, 0, 1950, 1166, 17, 50]]], l
+  end
+
+  def test_front_back_mid
+    l = B.top_rail_layout(1200, 2000, 17, 50, 0, 573, parts: %w[front back mid])
+    assert_equal %w[top_rail_front top_rail_back top_rail_mid top_rail_mid top_rail_mid], l.map(&:first)
+    assert(l.all? { |_, _, b| b[2] == 1950 && b[5] == 50 })
+  end
+
+  def test_none
+    assert_empty B.top_rail_layout(1200, 2000, 17, 0, 0, 573)
+  end
+
+  def test_top_lowered_sides_full
+    c = B.carcass_layout(1200, 2000, 590, 17, 'inside', 'inside', 100, 0, top_rail: 50).to_h
+    assert_equal 1933, c['top'][2]
+    assert_equal 2000, c['left'][2] + c['left'][5]
+  end
+
+  def test_side_profile_both_notches
+    pr = B.side_profile(0, 590, 0, 2000, bottom: [50, 100], top: [30, 50])
+    assert_equal [[50, 0], [590, 0], [590, 2000], [30, 2000], [30, 1950], [0, 1950], [0, 100], [50, 100]], pr
+    assert_equal B.notched_side_profile(0, 590, 0, 2000, 50, 100), B.side_profile(0, 590, 0, 2000, bottom: [50, 100])
+  end
+end

@@ -23,6 +23,10 @@ module CabinetAgent
       'back_to_floor' => true,       # hậu phủ hết xuống tới sàn, che len chân
       'plinth_recess' => 0,          # len chân trước chỉ lùi khi anh yêu cầu
       'outer_plinth_max' => 2400,    # len chân ngoài: mỗi tấm <= 2400, nối tại hông chung 2 tủ; tên 'Tủ 1+Tủ 2-Len chân ngoài'
+      'top_rail' => false,           # len nóc: chỉ có khi anh gọi
+      'top_rail_height' => 50,       # nắp hạ xuống 50, hông chạy suốt lên đỉnh, hậu dừng ở nắp
+      'top_rail_parts' => ['front'], # mặc định chỉ len nóc trước (thêm 'back', 'mid' khi anh yêu cầu)
+      'top_rail_recess' => 0,        # lùi khi anh yêu cầu, lùi thì khấu góc trước-trên 2 hông
       'side_plinth' => false,        # không len chân hông cho tủ đầu dãy
       'size_includes_door' => true,  # kích thước tủ là phủ bì, tính cả cánh
       'door_offset' => 2,            # cánh cách thùng tủ (mm)
@@ -37,7 +41,9 @@ module CabinetAgent
           'left' => 'Hông trái', 'right' => 'Hông phải', 'top' => 'Nắp', 'bottom' => 'Đáy',
           'back' => 'Hậu', 'shelf' => 'Đợt', 'door' => 'Cánh', 'divider' => 'Vách',
           'plinth' => 'Len chân', 'plinth_front' => 'Len chân trước', 'plinth_back' => 'Len chân sau',
-          'plinth_mid' => 'Len chân giữa', 'plinth_outer' => 'Len chân ngoài', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
+          'plinth_mid' => 'Len chân giữa', 'plinth_outer' => 'Len chân ngoài',
+          'top_rail_front' => 'Len nóc trước', 'top_rail_back' => 'Len nóc sau', 'top_rail_mid' => 'Len nóc giữa',
+          'top_rail_outer' => 'Len nóc ngoài', 'rail' => 'Đố', 'drawer_front' => 'Mặt hộc',
           'drawer_side' => 'Hông hộc', 'drawer_bottom' => 'Đáy hộc', 'drawer_back' => 'Hậu hộc',
           'cover' => 'Tấm ốp'
         }

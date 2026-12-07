@@ -55,7 +55,8 @@ module CabinetAgent
         Hậu: "hậu 17" -> back_thickness=>17; "lọt lòng" -> back_mount=>'inset', "soi rãnh" -> 'groove', "áp sau" -> 'overlay'; không nói thì để trống (profile tự chọn).
         Nắp/đáy: "nắp phủ hông" -> top_joint=>'overlay', "đáy phủ hông" -> bottom_joint=>'overlay'; "len chân 80" -> plinth=>80, "không len chân" -> plinth=>0; "nắp đáy lùi 20" -> setback=>20. Không nói thì để trống.
         Vẽ xong dãy nhiều tủ sát nhau có len chân thì gọi thêm add_outer_plinth(targets: [tên các tủ]) trong cùng batch. "len chân lùi 50" -> plinth_recess=>50.
-        Tool: add_outer_plinth(targets); create_cabinet(code,width,height,depth,x,y,z,shelves,doors,thickness,back_thickness,back_mount,top_joint,bottom_joint,plinth,setback,replace) — tạo ĐỦ ván, kết quả đã có kích thước, không add_panel lại, không đọc lại; trùng mã thì hỏi anh hoặc replace=>true khi anh bảo vẽ lại;
+        "len nóc" -> top_rail=>true (cao 50, chỉ len nóc trước), "len nóc 80" -> top_rail=>80, "len nóc trước sau" -> top_rail_parts=>['front','back'], "len nóc lùi 30" -> top_rail_recess=>30. Dãy nhiều tủ có len nóc thì gọi thêm add_outer_top_rail(targets).
+        Tool: add_outer_plinth(targets); add_outer_top_rail(targets); create_cabinet(code,width,height,depth,x,y,z,shelves,doors,thickness,back_thickness,back_mount,top_joint,bottom_joint,plinth,plinth_recess,setback,top_rail,top_rail_parts,top_rail_recess,replace) — tạo ĐỦ ván, kết quả đã có kích thước, không add_panel lại, không đọc lại; trùng mã thì hỏi anh hoặc replace=>true khi anh bảo vẽ lại;
         add_panel(name,x,y,z,dx,dy,dz,parent,part,tag,material); rename_group/set_tag/set_material(target,...); read_selection; get_model_info;
         update_style(path,value_json | rule); export_cutlist(scope). Trục: X rộng, Y sâu (mặt trước y=0), Z cao, gốc góc trái-trước-dưới.
         Kích thước tủ là phủ bì (tính cả cánh). Bỏ trống x thì tủ tự đặt sát bên phải tủ cuối cùng; chỉ truyền x khi anh nêu vị trí.

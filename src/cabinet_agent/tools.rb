@@ -32,12 +32,18 @@ module CabinetAgent
           plinth: { type: 'number', description: 'Chừa len chân (mm), 0 = không có. Mặc định theo profile' },
           plinth_recess: { type: 'number', description: 'Len chân trước lùi vào (mm), chỉ khi anh yêu cầu' },
           setback: { type: 'number', description: 'Nắp/đáy lùi so với mép trước (mm)' },
+          top_rail: { type: 'number', description: 'Len nóc (mm): nắp hạ xuống, hông chạy suốt, hậu dừng ở nắp. Chỉ khi anh gọi; mặc định 50' },
+          top_rail_parts: { type: 'array', items: { type: 'string', enum: %w[front back mid] }, description: 'Mặc định chỉ front' },
+          top_rail_recess: { type: 'number', description: 'Len nóc trước lùi vào (mm), chỉ khi anh yêu cầu' },
           back_mount: { type: 'string', enum: %w[overlay inset groove], description: 'Kiểu lắp hậu: overlay áp sau phủ kín, inset lọt lòng, groove soi rãnh' },
           replace: { type: 'boolean', description: 'true = xóa tủ cùng mã rồi vẽ lại tại chỗ cũ' }
         }, %w[code width height depth]) },
       { name: 'add_outer_plinth',
-        description: 'Thêm lớp Len chân ngoài chạy suốt dãy tủ sát nhau (mỗi tấm tối đa 2400, chia đều). Gọi sau khi vẽ xong dãy tủ có len chân.',
+        description: 'Thêm lớp Len chân ngoài chạy suốt dãy tủ sát nhau (mỗi tấm <= 2400, nối tại hông chung 2 tủ). Gọi sau khi vẽ xong dãy tủ có len chân.',
         input_schema: obj({ targets: { type: 'array', items: STR, description: 'Tên các tủ; bỏ trống = tất cả tủ có len chân trong model' } }) },
+      { name: 'add_outer_top_rail',
+        description: 'Thêm lớp Len nóc ngoài chạy suốt dãy tủ có len nóc (mỗi tấm <= 2400, nối tại hông chung 2 tủ).',
+        input_schema: obj({ targets: { type: 'array', items: STR, description: 'Tên các tủ; bỏ trống = tất cả tủ có len nóc' } }) },
       { name: 'add_panel',
         description: 'Thêm một tấm ván hộp (mm) vào group cha (hoặc model). Dùng cho chi tiết lẻ: vách, chân, nẹp.',
         input_schema: obj({
@@ -158,14 +164,18 @@ module CabinetAgent
       res.to_json
     end
 
-    def add_outer_plinth(input)
+    def add_outer_plinth(input, kind: 'plinth')
       names = Array(input['targets']).map(&:to_s).reject(&:empty?)
       cabs = model.entities.grep(Sketchup::Group).select do |g|
         g.get_attribute(Builder::ATTR, 'part') == 'cabinet' && (names.empty? || names.include?(g.name)) &&
-          g.get_attribute(Builder::ATTR, 'plinth').to_f.positive?
+          g.get_attribute(Builder::ATTR, kind).to_f.positive?
       end
-      raise 'Không có tủ nào có len chân' if cabs.empty?
-      Builder.outer_plinth(cabs).to_json
+      raise(kind == 'plinth' ? 'Không có tủ nào có len chân' : 'Không có tủ nào có len nóc') if cabs.empty?
+      Builder.outer_plinth(cabs, kind: kind).to_json
+    end
+
+    def add_outer_top_rail(input)
+      add_outer_plinth(input, kind: 'top_rail')
     end
 
     def add_panel(input)
