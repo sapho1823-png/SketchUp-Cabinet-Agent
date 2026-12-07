@@ -174,6 +174,30 @@ module CabinetAgent
       end
     end
 
+    # Đợt cố định: rộng lọt lòng 2 hông, mép trước bằng mặt thùng (lùi `setback` khi anh báo), sâu tới mặt trước hậu.
+    # z_in..z_top: lòng tủ (mặt trên đáy .. mặt dưới nắp). gaps: khoảng hở (mm) từ mặt trên đáy / đợt dưới
+    # tới mặt dưới đợt kế tiếp; trống thì chia đều. Đợt dài >= rail_min thì thêm nẹp đứng dưới mép trước, cao rail_h.
+    # Trả về [[part, n, [x, y, z, dx, dy, dz]], ...]
+    def shelf_layout(w, t, n, z_in, z_top, back_y, setback: 0, gaps: nil, rail_min: 600, rail_h: 50)
+      return [] if n <= 0
+      w, t, z_in, z_top = w.to_f, t.to_f, z_in.to_f, z_top.to_f
+      len = w - 2 * t
+      zs = if gaps && !gaps.empty?
+             z = z_in
+             Array.new(n) { |i| z += gaps[i] || gaps.last; zi = z; z += t; zi }
+           else
+             step = (z_top - z_in - n * t) / (n + 1)
+             Array.new(n) { |i| z_in + step * (i + 1) + t * i }
+           end
+      list = []
+      zs.each_with_index do |z, i|
+        num = n > 1 ? i + 1 : nil
+        list << ['shelf', num, [t, setback, z, len, back_y - setback, t]]
+        list << ['shelf_rail', num, [t, setback, z - rail_h, len, t, rail_h]] if rail_min && len >= rail_min
+      end
+      list
+    end
+
     # Len chân ngoài chạy suốt dãy tủ: gộp các tủ liền nhau (lệch <= tol) thành dãy.
     # Mỗi tấm <= max_len, mối nối ưu tiên đặt tại hông chung giữa 2 tủ; một tủ dài hơn max_len thì chia đều tủ đó.
     # items: [[x0, x1, tên], ...] -> [[x, dài, [tên tủ]], ...]
@@ -383,15 +407,12 @@ module CabinetAgent
       back.set_attribute(ATTR, 'back_mount', mount)
       parts << back
 
-      if shelves > 0
-        z_in = plinth + t
-        inner_h = h - rail - t - z_in
-        step = (inner_h - shelves * t) / (shelves + 1)
-        shelves.times do |i|
-          z = z_in + step * (i + 1) + t * i
-          name = p.part_name(code, 'shelf', shelves > 1 ? i + 1 : nil)
-          parts << panel(e, name, t, y0, z, w - 2 * t, bl[:inner_d] - 20, t, tag: ct, material: cm, part: 'shelf')
-        end
+      shelf_layout(w, t, shelves, plinth + t, h - rail - t, bl[:inner_d],
+                   setback: (opts['shelf_setback'] || p.get('shelf_setback') || 0).to_f,
+                   gaps: opts['shelf_gaps'] && Array(opts['shelf_gaps']).map(&:to_f),
+                   rail_min: (p.get('shelf_rail_min') || 600).to_f,
+                   rail_h: (p.get('shelf_rail_height') || 50).to_f).each do |part, n, (x, y, z, dx, dy, dz)|
+        parts << panel(e, p.part_name(code, part, n), x, y0 + y, z, dx, dy, dz, tag: ct, material: cm, part: part)
       end
 
       # Cánh phủ từ đáy (trên len chân) tới nắp (dưới len nóc)

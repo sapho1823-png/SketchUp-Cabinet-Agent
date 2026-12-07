@@ -220,3 +220,24 @@ class TestTopRail < Minitest::Test
     assert_equal B.notched_side_profile(0, 590, 0, 2000, 50, 100), B.side_profile(0, 590, 0, 2000, bottom: [50, 100])
   end
 end
+
+class TestShelf < Minitest::Test
+  B = CabinetAgent::Builder
+  def test_even_with_rail
+    l = B.shelf_layout(1200, 17, 1, 117, 1983, 573)
+    assert_equal ['shelf', nil, [17, 0, 1041.5, 1166, 573, 17]], l[0]
+    assert_equal ['shelf_rail', nil, [17, 0, 991.5, 1166, 17, 50]], l[1]
+  end
+
+  def test_no_rail_under_600
+    l = B.shelf_layout(633, 17, 2, 117, 703, 373)
+    assert_equal %w[shelf shelf], l.map(&:first)
+    l = B.shelf_layout(634, 17, 1, 117, 703, 373)
+    assert_equal %w[shelf shelf_rail], l.map(&:first)
+  end
+
+  def test_gaps_and_setback
+    l = B.shelf_layout(500, 17, 2, 117, 1983, 573, setback: 20, gaps: [300, 400])
+    assert_equal [[17, 20, 417, 466, 553, 17], [17, 20, 834, 466, 553, 17]], l.map(&:last)
+  end
+end

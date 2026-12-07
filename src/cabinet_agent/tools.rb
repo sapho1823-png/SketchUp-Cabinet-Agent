@@ -32,6 +32,8 @@ module CabinetAgent
           plinth: { type: 'number', description: 'Chừa len chân (mm), 0 = không có. Mặc định theo profile' },
           plinth_recess: { type: 'number', description: 'Len chân trước lùi vào (mm), chỉ khi anh yêu cầu' },
           setback: { type: 'number', description: 'Nắp/đáy lùi so với mép trước (mm)' },
+          shelf_setback: { type: 'number', description: 'Mép trước đợt lùi (mm), chỉ khi anh báo' },
+          shelf_gaps: { type: 'array', items: { type: 'number' }, description: 'Khoảng hở (mm) từ mặt trên đáy/đợt dưới tới mặt dưới từng đợt; trống = chia đều' },
           top_rail: { type: 'number', description: 'Len nóc (mm): nắp hạ xuống, hông chạy suốt, hậu dừng ở nắp. Chỉ khi anh gọi; mặc định 50' },
           top_rail_parts: { type: 'array', items: { type: 'string', enum: %w[front back mid] }, description: 'Mặc định chỉ front' },
           top_rail_recess: { type: 'number', description: 'Len nóc trước lùi vào (mm), chỉ khi anh yêu cầu' },
